@@ -245,6 +245,10 @@ func _process(dt: float) -> void:
 		c[1] = float(c[1]) - dt
 		if float(c[1]) <= 0.0:
 			_coins.erase(c)
+	for g in _got.duplicate():
+		g[2] = float(g[2]) - dt
+		if float(g[2]) <= 0.0:
+			_got.erase(g)
 	if not get_tree().paused:
 		_hit_t = maxf(0.0, _hit_t - dt)
 		_red = maxf(0.0, _red - dt * 0.55)
@@ -332,6 +336,7 @@ func _paint() -> void:
 	if scoped:
 		_paint_scope(sz)
 	_paint_strikes(sz, me)
+	_paint_finds(sz, me)
 	_paint_marks(sz, me)
 	if game.mounted:
 		_paint_mount(sz)
@@ -355,6 +360,7 @@ func _paint() -> void:
 		_txt(Vector2(28, left_end + 30.0), "%s: show the buttons" % ("Pad up" if Keys.pad() else "H"), 15, DIM)
 	_paint_feed(sz)
 	_paint_coins(sz)
+	_paint_got(sz)
 	_paint_banner(sz)
 	_paint_tip(sz)
 	_paint_under_map(sz, me)
@@ -646,6 +652,46 @@ func coin(n: int, why := "") -> void:
 		_coins.pop_front()
 
 
+## What you've just picked up, big enough to notice (kind "" = you couldn't, and why).
+var _got: Array = []                # [kind, text, time left]
+
+func got(kind: String, text: String) -> void:
+	_got.append([kind, text, 1.9 if kind != "" else 2.6])
+	if _got.size() > 3:
+		_got.pop_front()
+
+
+func _paint_got(sz: Vector2) -> void:
+	for i in _got.size():
+		var g: Array = _got[i]
+		var all := 1.9 if str(g[0]) != "" else 2.6
+		var a := clampf(float(g[2]) * 2.0, 0.0, 1.0)
+		var pop := 1.0 + 0.5 * maxf(0.0, 1.0 - (all - float(g[2])) * 6.0)          # it jumps out, then it stays still
+		var c: Color = game.finds.LOOK.get(g[0], DIM)
+		_txt(Vector2(sz.x * 0.5, sz.y * 0.57 - (_got.size() - 1 - i) * 36.0), str(g[1]), int((27 if str(g[0]) != "" else 18) * pop), Color(c, a), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The name of what lies near you, over it, so that nobody has to guess what it is or whether it can be picked up.
+func _paint_finds(sz: Vector2, me: Node) -> void:
+	if me.ads > 0.5:
+		return
+	var near: Array = game.finds.items.filter(func(o): return (o["pos"] as Vector3).distance_to(me.global_position) < 9.0)
+	near.sort_custom(func(a, b): return (a["pos"] as Vector3).distance_squared_to(me.global_position) < (b["pos"] as Vector3).distance_squared_to(me.global_position))
+	for o in near.slice(0, 4):
+		var p: Vector3 = (o["pos"] as Vector3) + Vector3(0, 0.62 if not o["kind"] in ["banana", "leaf"] else 0.45, 0)
+		if game.cam.is_position_behind(p) or not game.clear_line(game.cam.global_position, (o["pos"] as Vector3) + Vector3(0, 0.3, 0)):
+			continue
+		var q: Vector2 = game.cam.unproject_position(p)
+		if not Rect2(40, 60, sz.x - 80, sz.y - 120).has_point(q):
+			continue
+		var a := clampf((9.0 - (o["pos"] as Vector3).distance_to(me.global_position)) * 0.6, 0.0, 1.0)
+		if game.finds.fits(o["kind"]):
+			_txt(q, str(game.finds.NAMES[o["kind"]]), 17, Color(game.finds.LOOK[o["kind"]], a), HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(q + Vector2(0, 17), "walk over it" if not o["kind"] in ["banana", "leaf"] else "walk under it", 13, Color(INK, a * 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_txt(q, "%s: %s" % [game.finds.NAMES[o["kind"]], game.finds.FULL[o["kind"]]], 14, Color(DIM, a * 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func _paint_coins(sz: Vector2) -> void:
 	for i in _coins.size():
 		var c: Array = _coins[i]
@@ -686,7 +732,10 @@ func _paint_gun(sz: Vector2, me: Node) -> void:
 			near = minf(near, me.global_position.distance_to(k["pos"]))
 		var ok: bool = near > float(G.SATCHEL["blast"])
 		extra = "B: SET OFF THE PACK"
-		_txt(Vector2(sz.x * 0.5, sz.y * 0.76), "SAFE: press B" if ok else "TOO CLOSE: get %d m further away" % maxi(1, int(float(G.SATCHEL["blast"]) - near) + 1), 24, GREEN if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(Vector2(sz.x * 0.5, sz.y * 0.76), ("SAFE: press B" if packs == 1 else "SAFE: press B, all %d go off together" % packs) if ok else "TOO CLOSE: get %d m further away" % maxi(1, int(float(G.SATCHEL["blast"]) - near) + 1), 24, GREEN if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
+		var more: int = game.uses.filter(func(u): return u.get("pack", false)).size()
+		if more > 0 and out.any(func(k): return k.has("task")):          # one by one or all together? Both work, and it says so
+			_txt(Vector2(sz.x * 0.5, sz.y * 0.76 + 24.0), "or put the other %s on first, and blow them up together" % ("one" if more == 1 else str(more)), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.pixel and game.pixel.line() != "":
 		extra = game.pixel.line() + ("     " + extra if extra != "" else "")
 	if game.mission.f_line() != "":
@@ -828,11 +877,11 @@ func _paint_marks(sz: Vector2, me: Node) -> void:
 	for u in game.uses:
 		if not u.has("mark"):
 			continue
-		var at: Vector3 = u["pos"]
+		var at: Vector3 = game.mission.use_at(u, me.global_position)
 		var far: float = me.global_position.distance_to(at)
-		if aim != Vector3.INF and aim.distance_to(at) < 5.0:
+		if aim != Vector3.INF and aim.distance_to(u["pos"]) < 5.0:
 			aim = Vector3.INF
-		if far > 3.0:
+		if far > 3.0 or u.get("pack", false) and game.use_now.get("id", "") != u["id"]:          # (it stays until E works)
 			var sp := _spot(sz, at + Vector3(0, 1.6, 0))
 			_diamond(sp, GOLD, "%s  %d m%s" % [u["mark"], int(far), _floor_word(me, at)], 0.95)
 			if far < 45.0 and sp[1]:
@@ -1008,6 +1057,15 @@ func _paint_strikes(sz: Vector2, me: Node) -> void:
 func _paint_use(sz: Vector2) -> void:
 	var u: Dictionary = game.use_now
 	if u.is_empty():
+		var job := {}                          # nearly there: which way and how far, till E works
+		var jd := 9.0
+		for o in game.uses:
+			var d: float = game.mission.use_at(o, game.me.global_position).distance_to(game.me.global_position + Vector3(0, 0.8, 0))
+			if o.get("pack", false) and d < jd:
+				jd = d
+				job = o
+		if not job.is_empty() and game.me.riding == null:
+			_txt(Vector2(sz.x * 0.5, sz.y * 0.70), "%s: %d m closer to the gold arrow, then hold E" % [job["mark"], maxi(1, ceili(jd - float(job["r"])))], 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		if game.mission.f_hint() != "":
 			_txt(Vector2(sz.x * 0.5, sz.y * 0.66), game.mission.f_hint(), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		if is_instance_valid(game.knife_at):

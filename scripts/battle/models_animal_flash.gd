@@ -2,6 +2,8 @@ extends RefCounted
 ## Flash, the slowest spy in the world (Hold the Line, level 7): a cartoon sloth, 0.95 m when he stands on his short legs. Big
 ## round head, huge half-shut eyes, a smile that never leaves, noodle arms with three blunt claws, a utility belt with a camera.
 ##   Animals.build("flash", 0)
+## His family (rescue.gd, the end of level 7; the owner's idea, 2026-12-26) has the same body without the belt: build("mama") with a flower,
+## build("baby") with a leaf for a hat (make it 0.55 times as big), build("grandpa"): grey, with glasses and a white moustache.
 ## st: speed (0.2 to 1.2 m/s: a very careful tiptoe; above 1.0 a waddle), turn
 ##   hang true     under a branch or a wire: then the model's origin is ON THE WIRE, which runs along his own Z (like "sloth")
 ##   sneak true    hands up in front, looks left and right, a claw to his lips now and then       wave true    slowly
@@ -44,19 +46,26 @@ const KN := Vector3(0.085, 0.130, 0.0)
 const AN := Vector3(0.085, 0.052, 0.0)
 const FT := Vector3(0.085, 0.022, -0.050)
 
-static var _made := {}
+static var _all := {}
 static var _q := {}
 
 
-static func build() -> Node3D:
-	if _made.is_empty():
-		_made = _make()
-	var rig: Kit.Rig = _made["rig"]
-	var m := Kit.spawn("flash", rig, _made["mesh"], _made["mat"], {"hg": -1.0, "sn": 0.0, "si": 0.0, "ea": 0.0, "rc": 0.0, "pl": 0.0, "su": 0.0, "wv": 0.0, "wa": 0.0,
+## The coats: [fur, the darker bits, what grows in it]
+const COATS := {"flash": [FUR, DARK, MOSS], "mama": [Color(0.700, 0.560, 0.425), Color(0.470, 0.350, 0.255), Color(0.600, 0.545, 0.370)],
+	"baby": [Color(0.760, 0.655, 0.520), Color(0.560, 0.450, 0.340), Color(0.690, 0.640, 0.470)], "grandpa": [Color(0.615, 0.600, 0.570), Color(0.430, 0.415, 0.390), Color(0.470, 0.530, 0.340)]}
+
+
+static func build(who := "flash") -> Node3D:
+	if not _all.has(who):
+		_all[who] = _make(who)
+	var made: Dictionary = _all[who]
+	var rig: Kit.Rig = made["rig"]
+	var m := Kit.spawn("flash", rig, made["mesh"], made["mat"], {"hg": -1.0, "sn": 0.0, "si": 0.0, "ea": 0.0, "rc": 0.0, "pl": 0.0, "su": 0.0, "wv": 0.0, "wa": 0.0,
 		"slap": [-1, -1.0], "pt": 0.0, "shh": 2.0, "sw": 0.0, "hs": 1.0})
 	var a: Dictionary = m.get_meta("an")
 	var sk := m.get_node("Skeleton") as Skeleton3D
 	a["pose"] = Ape.Bones.new(rig, sk)
+	a["medal"] = made["medal"]
 	var ids := {}
 	for n in rig.names:
 		ids[n] = rig.id(n)
@@ -67,8 +76,8 @@ static func build() -> Node3D:
 	near.extra_cull_margin = 2.0                 # that arm goes a long way
 	var far := MeshInstance3D.new()
 	far.name = "Far"
-	far.mesh = _made["far"]
-	far.material_override = _made["mat"]
+	far.mesh = made["far"]
+	far.material_override = made["mat"]
 	sk.add_child(far)
 	far.skeleton = NodePath("..")
 	far.skin = near.skin
@@ -111,8 +120,11 @@ static func _bones() -> Kit.Rig:
 	return r
 
 
-static func _make() -> Dictionary:
+static func _make(who := "flash") -> Dictionary:
 	var r := _bones()
+	var fur: Color = COATS[who][0]
+	var dark: Color = COATS[who][1]
+	var moss: Color = COATS[who][2]
 	var s := Kit.Sculpt.new(r)
 	# ---- a pear
 	s.egg("Root", Vector3(0, 0.300, 0.010), Vector3(0.150, 0.130, 0.128), 0.04)
@@ -143,16 +155,16 @@ static func _make() -> Dictionary:
 	s.paint = func(p: Vector3, n: Vector3) -> Color:
 		var w := nz.get_noise_3d(p.x * 9.0, p.y * 9.0, p.z * 9.0)
 		var w2 := nz.get_noise_3d(p.x * 30.0, p.y * 30.0, p.z * 30.0)
-		var c := FUR.lerp(DARK, Kit.ss(0.0, 0.6, w) * 0.45).lightened(maxf(0.0, 0.07 * w2)).darkened(maxf(0.0, -0.07 * w2))
-		c = c.lerp(MOSS, Kit.ss(0.05, 0.5, nz.get_noise_3d(p.x * 5.0 + 9.0, p.y * 5.0, p.z * 5.0) + 0.20 * n.z) * 0.24)
+		var c := fur.lerp(dark, Kit.ss(0.0, 0.6, w) * 0.45).lightened(maxf(0.0, 0.07 * w2)).darkened(maxf(0.0, -0.07 * w2))
+		c = c.lerp(moss, Kit.ss(0.05, 0.5, nz.get_noise_3d(p.x * 5.0 + 9.0, p.y * 5.0, p.z * 5.0) + 0.20 * n.z) * 0.24)
 		if s.making == 2:
-			c = c.lerp(DARK, Kit.ss(0.20, 0.06, p.y) * 0.55)                 # brown gloves
+			c = c.lerp(dark, Kit.ss(0.20, 0.06, p.y) * 0.55)                 # brown gloves
 			if n.z > 0.35 and p.y < 0.120:
 				c = c.lerp(Color(0.52, 0.375, 0.300), Kit.ss(0.35, 0.75, n.z) * 0.9)    # the palm of his hand
 				return Color(c.r, c.g, c.b, 0.35)
 			return Color(c.r, c.g, c.b, 1.0)
 		if s.making == 3:
-			c = c.lerp(DARK, Kit.ss(0.12, 0.03, p.y) * 0.55)
+			c = c.lerp(dark, Kit.ss(0.12, 0.03, p.y) * 0.55)
 			return Color(c.r, c.g, c.b, 1.0)
 		if p.z < -0.05 and p.y > 0.60:
 			var e := Vector2(p.x / (0.150 + 0.010 * Kit.ss(0.80, 0.70, p.y)), (p.y - 0.735) / 0.120).length()
@@ -196,7 +208,7 @@ static func _make() -> Dictionary:
 		if p.z < -0.02 and p.y < 0.50 and absf(p.x) < 0.09:
 			return 0.034
 		return 0.052, 12, 0.16)
-	_extras(g, s, false)
+	_extras(g, s, false, who)
 	# ---- far away
 	var f := Kit.Geo.new(r)
 	s.ao = 0.08
@@ -205,7 +217,7 @@ static func _make() -> Dictionary:
 	s.mesh(f, body, 0.044, [], 2)
 	s.mesh(f, body, 0.046, [], 3)
 	_noodle(f, r)
-	_extras(f, s, true)
+	_extras(f, s, true, who)
 	var d := {"rig": r, "mesh": g.commit(), "far": f.commit(), "mat": Kit.material({"strand": 190.0, "hair": 0.62, "clump": 1.1, "rim_light": 0.20}),
 		"medal": s.hit(Vector3(0, 0.475, -0.6), Vector3(0, 0, 1)) - r.at[r.id("Chest")]}
 	s.free()
@@ -233,7 +245,7 @@ static func _noodle(g: Kit.Geo, r: Kit.Rig) -> void:
 				g.W[i * 4 + k] = w[k]
 
 
-static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool) -> void:
+static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool, who := "flash") -> void:
 	var r := g.rig
 	var er := 0.0480
 	for sx: float in [-1.0, 1.0]:
@@ -295,6 +307,9 @@ static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool) -> void:
 		for sx: float in [-1.0, 1.0]:              # where a smile ends there's a dimple
 			var e: Vector3 = line[0 if sx < 0.0 else n - 1]
 			g.egg(e, Vector3(0.0058, 0.0062, 0.0030), Color(0.180, 0.095, 0.075), 8, 5, Vector3(0, sx * -0.6, 0))
+	if who != "flash":
+		_kin(g, s, few, who)
+		return
 	# ---- the belt, round him and not round his arms
 	var whole := s.all
 	var trunk := PackedInt32Array()
@@ -338,6 +353,44 @@ static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool) -> void:
 	g.on("Root", 0.25)
 	g.leaf(lp, lp + Vector3(-0.022, 0.062, -0.018), 0.016, Vector3(-0.6, 0.1, -0.8), Color(0.34, 0.56, 0.19), Color(0.48, 0.70, 0.26))
 	s.all = whole
+
+
+## What you know them by.
+static func _kin(g: Kit.Geo, s: Kit.Sculpt, few: bool, who: String) -> void:
+	match who:
+		"mama":                                      # a pink flower over her ear
+			var at := s.hit(Vector3(0.40, 0.875, -0.075), Vector3(-1, 0, 0)) + Vector3(0.004, 0.006, -0.004)
+			var out := Vector3(0.62, 0.45, -0.64).normalized()
+			var side := out.cross(Vector3.UP).normalized()
+			var up := side.cross(out).normalized()
+			for i in 5:
+				var a := TAU * i / 5.0
+				var d := side * cos(a) + up * sin(a)
+				g.on("Head", 0.35).egg(at + d * 0.036 + out * 0.008, Vector3(0.026, 0.026, 0.026), Color(0.96, 0.36, 0.58), 6 if few else 10, 4 if few else 6)
+			g.on("Head", 0.5).egg(at + out * 0.026, Vector3(0.017, 0.017, 0.017), Color(1.0, 0.82, 0.20), 6 if few else 10, 4 if few else 6)
+		"baby":                                      # a leaf for a hat
+			var top := s.hit(Vector3(0, 1.4, -0.03), Vector3(0, -1, 0))
+			g.on("Head", 0.25)
+			g.leaf(top + Vector3(0.10, 0.004, 0.10), top + Vector3(-0.085, 0.030, -0.13), 0.085, Vector3(0, 1, 0), Color(0.24, 0.55, 0.16), Color(0.45, 0.76, 0.26))
+			g.leaf(top + Vector3(0.10, -0.002, 0.10), top + Vector3(-0.085, 0.024, -0.13), 0.085, Vector3(0, -1, 0), Color(0.22, 0.48, 0.15), Color(0.36, 0.62, 0.22))
+		"grandpa":                                   # round glasses, far down his nose, and a white moustache
+			var wire := Color(0.80, 0.64, 0.28)
+			for sx: float in [-1.0, 1.0]:
+				var c := s.hit(Vector3(sx * 0.066, 0.750, -0.8), Vector3(0, 0, 1)) + Vector3(sx * 0.002, 0, -0.020)
+				var rim := []
+				var rad := []
+				for i in (9 if few else 21):
+					var a := TAU * i / (8.0 if few else 20.0)
+					rim.append(c + Vector3(cos(a) * 0.053, sin(a) * 0.053, 0.010 * absf(cos(a)) * float(cos(a) * sx > 0.0)))
+					rad.append(0.0052)
+				g.on("Head", 0.8).tube(rim, rad, wire, 4 if few else 6)
+				g.tube([c + Vector3(sx * 0.053, 0.0, 0.010), s.hit(Vector3(sx * 0.8, 0.775, 0.0), Vector3(-sx, 0, 0)) + Vector3(sx * 0.006, 0, 0)], [0.0045, 0.0040], wire, 4)
+				var np := s.hit(Vector3(sx * 0.020, 0.700, -0.8), Vector3(0, 0, 1))
+				for i in (5 if few else 13):
+					var u := i / (4.0 if few else 12.0)
+					var q := np + Vector3(sx * 0.050 * u, 0.004 - 0.010 * u, 0.010 * u)
+					Hooves.blade(g, q, Vector3(sx * 0.75, -0.55, -0.25).normalized(), Vector3(0, 0.3, -1).normalized(), 0.088 - 0.022 * u, 0.0120, Color(0.93, 0.92, 0.89, 0.9), Color(1.0, 1.0, 0.98, 0.9), PackedInt32Array([g.rig.id("Mouth"), 0, 0, 0]), PackedFloat32Array([1, 0, 0, 0]), 0.0)
+			g.on("Head", 0.8).tube([s.hit(Vector3(-0.014, 0.757, -0.8), Vector3(0, 0, 1)) + Vector3(0, 0, -0.020), s.hit(Vector3(0.014, 0.757, -0.8), Vector3(0, 0, 1)) + Vector3(0, 0, -0.020)], [0.0045, 0.0045], wire, 4)
 
 
 # ================================================================= moving
@@ -721,4 +774,4 @@ static func _spots(a: Dictionary, ps: Ape.Bones, B: Dictionary) -> void:
 	var hq := ps.q[B["Head"]]
 	(spots[4] as Node3D).transform = Transform3D(Basis(hq), ps.p[B["Head"]] + hq * Vector3(0, 0.300, 0.005))
 	var cq := ps.q[B["Chest"]]
-	(spots[5] as Node3D).transform = Transform3D(Basis(cq), ps.p[B["Chest"]] + cq * (_made["medal"] as Vector3))
+	(spots[5] as Node3D).transform = Transform3D(Basis(cq), ps.p[B["Chest"]] + cq * (a["medal"] as Vector3))

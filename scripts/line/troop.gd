@@ -67,13 +67,10 @@ func boss() -> Vector3:
 	return apes[0]["pos"]
 
 
-func found_bananas() -> bool:
-	if bananas >= MOST:
-		return false
+func found_bananas() -> int:
 	var n := mini(3, MOST - bananas)
 	bananas += n
-	game.hud.note("%d banana%s" % [n, "" if n == 1 else "s"])
-	return true
+	return n
 
 
 # ---------------------------------------------------------------- what you're looking at
@@ -173,11 +170,23 @@ func order(what: Dictionary, by: Node = null) -> String:
 		return "Look at a soldier, a truck or a weak wall, then press F"
 	if rest_t > 0.0:
 		if bananas <= 0:
-			return "They're out of breath: %d s. A banana would help!" % ceili(rest_t)
+			return "They're having a rest. Ready again in %d s, banana or not" % ceili(rest_t)
 		bananas -= 1
 		_toss(apes[0])
+		if bananas == 0:
+			game.hud.tip("nobananas", "That was your last banana. The gorillas still help you! Without one they just have to rest for %d seconds first." % int(REST), 9.0)
+			game.calls.say(game.mission._who("medic"), "No more bananas. They don't mind. They like us now. They just need a breather in between.", 3, "nobananas", 30.0)
 	go_wild(what)
 	return ""
+
+
+## What F can do right now, for the screen: the banana only saves them the rest.
+func line() -> String:
+	if wild_t > 0.0:
+		return "F: the gorillas are going wild"
+	if rest_t > 0.0:
+		return "Gorillas resting: %d s" % ceili(rest_t) + ("   F: or give them a banana now (%d)" % bananas if bananas > 0 else "   (no bananas, no problem)")
+	return "F: the gorillas are ready   bananas %d" % bananas
 
 
 func go_wild(what: Dictionary) -> void:

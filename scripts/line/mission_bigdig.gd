@@ -23,9 +23,14 @@ func _set_up() -> void:
 		_ammo_box(c)
 	for p in plan.get("mounts", []):
 		add_mount("hmg", _pt(p.slice(0, 2)), float(p[2]), 1.3)
-	add_targets("crusher", level.spots.get("crusher", []), {"mark": "Crusher motor", "text": "put a bomb pack on the motor", "lift": 0.5, "bangs": 1})
+	add_targets("crusher", level.spots.get("crusher", []), {"mark": "Crusher motor", "text": "put a bomb pack on the motor", "lift": 0.5, "bangs": 1, "r": 4.8,
+		"also": (level.props["motors"] as Array).map(func(n: Node3D) -> Array: return range(6).map(func(i) -> Vector3: return n.global_position + Vector3(sin(TAU * i / 6.0) * 1.9, 0.5, cos(TAU * i / 6.0) * 1.9)))})
 	add_targets("store", level.spots.get("store", []), {"mark": "Explosives store", "text": "put a bomb pack on the door", "lift": 0.5, "bangs": 9, "r": 3.6})
-	add_targets("digger", level.spots.get("digger", []), {"mark": "The great digger", "text": "put a bomb pack on its foot", "lift": 0.6, "bangs": 4, "r": 3.8})
+	add_targets("digger", level.spots.get("digger", []), {"mark": "The great digger", "text": "put a bomb pack on its foot", "lift": 0.6, "bangs": 4, "r": 3.8,
+		"also": (level.spots.get("digger", []) as Array).map(func(p: Vector3) -> Array:          # all round that foot: it's twelve metres long
+			var in_ := -4.8 if (level.spots["digger"] as Array).find(p) == 0 else 4.8
+			return [[0.0, -4.0], [0.0, 4.0], [in_, 0.0], [in_, -4.0], [in_, 4.0], [in_ * 0.5, -6.6], [in_ * 0.5, 6.6]].map(func(q) -> Vector3:
+				return Vector3(p.x + q[0], level.ground_at(p.x + q[0], p.z + q[1]) + 0.6, p.z + q[1])))})
 
 
 # ---------------------------------------------------------------- the mine train

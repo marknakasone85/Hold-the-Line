@@ -657,6 +657,7 @@ func _groups(kind: String, list: Array, m: Mesh, sq: float, far: float, shade: i
 			mm.set_instance_transform(k, by[key][k])
 		var mi := MultiMeshInstance3D.new()
 		mi.name = "%s_%d_%d" % [kind, key.x, key.y]
+		mi.set_meta("kind", kind)
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if far > 0.0:
@@ -692,6 +693,38 @@ func _process(_dt: float) -> void:
 		_task = -1
 		_draw_soft()
 	set_process(false)
+
+
+# ---------------------------------------------------------------- out of the way, please
+var _bent: Array = []                       # [MultiMesh, which one, how it stood]
+
+## The soft plants within `r` metres of the line from `a` to `b` (a camera, and what it looks at) duck until close(). Nobody sees it: it's done as
+## the picture changes. (In a slap scene a bush stood right in front of Flash, 2026-12-26.)
+func part(a: Vector3, b: Vector3, r: float) -> void:
+	var p := Vector2(a.x, a.z)
+	var q := Vector2(b.x, b.z)
+	for c in get_children():
+		var mi := c as MultiMeshInstance3D
+		if mi == null or mi.multimesh == null:
+			continue
+		var kind := str(mi.get_meta("kind", ""))
+		if not SOFT.has(kind) or kind == "herb" or mi.get_aabb().grow(r + 3.0).intersects_segment(mi.to_local(a), mi.to_local(b)) == null and not mi.get_aabb().grow(r + 3.0).has_point(mi.to_local(a)):
+			continue
+		var mm := mi.multimesh
+		var box := mm.mesh.get_aabb()
+		var reach := maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)) * 0.85          # (how far its leaves go)
+		for i in mm.instance_count:
+			var xf := mm.get_instance_transform(i)
+			var at := mi.to_global(xf.origin)
+			if Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), p, q).distance_to(Vector2(at.x, at.z)) < r + reach * xf.basis.x.length():
+				_bent.append([mm, i, xf])
+				mm.set_instance_transform(i, Transform3D(xf.basis.scaled(Vector3.ONE * 0.001), xf.origin))
+
+
+func close() -> void:
+	for b in _bent:
+		(b[0] as MultiMesh).set_instance_transform(b[1], b[2])
+	_bent.clear()
 
 
 func _grow() -> void:
@@ -847,6 +880,7 @@ func _draw_soft() -> void:
 		mm.buffer = b
 		var mi := MultiMeshInstance3D.new()
 		mi.name = "Soft_%s" % kind
+		mi.set_meta("kind", kind)          # (Godot gives the second one of a name another name)
 		mi.multimesh = mm
 		mi.visibility_range_end = far + SQUARE * 0.72
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

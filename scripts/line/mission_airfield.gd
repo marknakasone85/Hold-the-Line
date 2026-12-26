@@ -5,6 +5,8 @@ extends "res://scripts/line/mission_base.gd"
 
 const Heli := preload("res://scripts/line/heli.gd")
 const TruckModel := "res://scripts/line/truck_model.gd"
+const GreenString := preload("res://scripts/line/thread.gd")
+const OFF := 2.3                   # metres: her way stays this far from every mine, if it can
 
 var _parked: Array = []            # helicopters on their pads: {id, node, pos, up}
 var _tanks: Array = []             # fuel tanks: {id, pos, up}
@@ -15,13 +17,24 @@ var _way := PackedVector3Array()
 var _way_i := 0
 var _rat_v := 0.0
 var _found := 0
+var thread: Node3D                 # the bright green string she pulls behind her (thread.gd): the way that's safe
+var _pull := false                 # she's laying it now
+var _hurry := 0.0
+var _off := 0.0                    # how long you've been walking away from it
 
 
 func shows() -> Array:
-	return ["_truck_waits"]
+	return ["_truck_waits", "_string"]
+
+
+## One more bit of string, on every computer.
+func _string(p: Vector3, fresh: bool) -> void:
+	thread.lay(p, fresh)
 
 
 func _set_up() -> void:
+	thread = GreenString.new()
+	game.add_child(thread)
 	_check = _spot("camp")
 	for d in level.spots.get("drums", []):
 		game.shots.add_drum(d)
@@ -78,13 +91,13 @@ func _step(n: int) -> void:
 	match n:
 		1:
 			title = "Cross the minefield"
-			hint = "The grass is full of mines. Peanut the rat smells them: walk behind her, round the little flags."
+			hint = "The grass is full of mines. Peanut the rat smells them. Walk along her BRIGHT GREEN STRING: that way is safe."
 			aim = _spot("hole")
 			aim_name = "Hole in the fence"
 			_guards("west", ["e_rifle", "e_rifle", "e_sniper"])
 			_houses("post", 1, _spot("camp"), ["e_rifle", "e_sniper"])
 			say("engineer", "Her name's Peanut. She finds mines with her nose. She's found four hundred. I've found my lunch.", "a1", animal.global_position if animal else Vector3.INF)
-			game.hud.tip("mines", "Send Peanut ahead with F. Where a flag stands there's a mine: walk round it, or shoot it.", 10.0)
+			game.hud.tip("mines", "Peanut pulls a bright green string behind her. Stay on the string and nothing happens to you. A red flag is a mine.", 11.0)
 		2:
 			_check = _spot("hole")
 			title = "Blow up the helicopters"
@@ -93,10 +106,10 @@ func _step(n: int) -> void:
 			_houses("hangars", 2, _spot("hole"), ["e_rifle", "e_storm", "e_mg"])
 			for h in _parked:
 				if h["up"]:
-					bomb_job(h["id"], (h["pos"] as Vector3) + Vector3(0, 0.6, 0), "Helicopter", "put a bomb pack on the helicopter", "blow it up: hold E there", 4.8)          # from any side of it
+					bomb_job(h["id"], (h["pos"] as Vector3) + Vector3(0, 0.6, 0), "Helicopter", "put a bomb pack on the helicopter", "blow it up: hold E there", 4.8, ring_of(h["pos"], 2.6))          # from any side of it
 			for t in _tanks:
 				if t["up"]:
-					bomb_job(t["id"], (t["pos"] as Vector3) + Vector3(0, 0.4, 0), "Fuel tank", "put a bomb pack on the fuel tank", "blow it up: hold E there", 3.4)
+					bomb_job(t["id"], (t["pos"] as Vector3) + Vector3(0, 0.4, 0), "Fuel tank", "put a bomb pack on the fuel tank", "blow it up: hold E there", 5.0, ring_of((t["pos"] as Vector3) - Vector3(0, 0, 4.5), 4.5, 12, 0.4))          # (the spot is on its north side; over the low wall round it, too)
 			say("hq", "You're inside. Helicopters first, fuel second, questions never.", "b1")
 			say("heavy", "Christmas came early.", "b2")
 		3:
@@ -185,31 +198,100 @@ func _nearest_mount(me: Vector3) -> Vector3:
 
 
 # ---- Peanut
-## F sends her ahead towards the hole in the fence, sniffing; without an order she stays by you. She's far too light to set
-## off a mine, and nobody shoots at a rat.
+## She goes ahead towards the hole in the fence by herself, sniffing, and lays her string; she waits when you're too far behind. F hurries
+## her up, or sends her off from where you are when you've walked away from the string. She's far too light to set off a mine, and
+## nobody shoots at a rat.
 func _animal_key() -> void:
 	if step != 1 or animal == null:
 		return
-	_sniff_t = 26.0
-	_way = PackedVector3Array()
-	say("engineer", ["Go on, girl. Find it.", "Nose down, Peanut."][randi() % 2], "", animal.global_position)
+	if not _pull:
+		_go_on()
+	_hurry = 7.0
+	say("engineer", ["Go on, girl. Find it.", "Nose down, Peanut.", "Faster, Peanut! There are peanuts at the other end!"][randi() % 3], "", animal.global_position)
+
+
+## Off she goes, with her string, from where she is.
+func _go_on() -> void:
+	var way = game.find_path(animal.global_position, _spot("hole"))
+	if way == null:                       # (somebody else needed the map just now: the next step)
+		return
+	_pull = true
+	_sniff_t = 1.0
+	_way = _round_mines(way)
+	_way_i = 1
+	all_do("_string", [animal.global_position, true])
+
+
+## Her way, bent round the mines: she smells them, so it would look silly to walk over one, and you walk where she walked.
+func _round_mines(way) -> PackedVector3Array:
+	if way.size() < 2:
+		return PackedVector3Array([animal.global_position, _spot("hole")])
+	var p := PackedVector3Array()
+	var l := 0.0
+	for i in way.size() - 1:
+		l += way[i].distance_to(way[i + 1])
+	var n := maxi(2, int(l / 0.8))
+	for i in n + 1:
+		p.append(_along(Array(way), l * i / n))
+	for turn in 30:
+		for i in range(1, n):
+			var q := p[i]
+			for m in game.mines.list:
+				var off := Vector3(q.x - m["pos"].x, 0, q.z - m["pos"].z)
+				if off.length() < OFF:
+					if off.length() < 0.05:
+						off = (p[i + 1] - p[i - 1]).cross(Vector3.UP)
+					q += off.normalized() * (OFF - off.length()) * 0.6
+			q = q.lerp((p[i - 1] + p[i + 1]) * 0.5, 0.25)          # and no corners
+			var g := _near(q)
+			p[i] = g if g.distance_to(q) < 1.0 else p[i]
+	return p
+
+
+func f_hint() -> String:
+	if step != 1 or animal == null or lead == null:
+		return ""
+	var n: Array = thread.nearest(game.me.global_position)
+	if n.is_empty():
+		return ""
+	return "Go back to the green string!" if float(n[2]) > 5.0 and float(n[2]) < 60.0 else ""
+
+
+func f_line() -> String:
+	return "F: hurry up, Peanut!" if step == 1 else ""
 
 
 func _peanut(dt: float, me: Vector3) -> void:
 	if animal == null:
 		return
-	_sniff_t = maxf(0.0, _sniff_t - dt)
+	_hurry = maxf(0.0, _hurry - dt)
 	var here := animal.global_position
 	var to := me + Vector3(1.3, 0, 0.8)
-	if step == 1 and _sniff_t > 0.0:
+	if step == 1 and not _pull and _t > 4.0 and here.distance_to(me) < 12.0:
+		_go_on()
+	if step == 1 and _pull:
+		_sniff_t = 1.0
 		to = _spot("hole")
-		if here.distance_to(me) > 22.0:
-			to = here                                    # she waits when you're too far behind
+		# she waits when you're too far behind. And if you've gone quite another way she comes to you and starts again from there
+		var n: Array = thread.nearest(me)
+		_off = _off + dt if not n.is_empty() and float(n[2]) > 12.0 else 0.0
+		if _off > 6.0:
+			_off = 0.0
+			_pull = false
+			_way = PackedVector3Array()
+			animal.global_position = _near(me + Vector3(1.3, 0, 0.8))
+			return
+		if here.distance_to(me) > 20.0:
+			to = here
+		if here.distance_to(thread.last()) > 1.1:
+			all_do("_string", [here, false])
+	else:
+		_sniff_t = 0.0
 	if here.distance_to(me) > 45.0:
 		animal.global_position = _near(to)
 		return
 	if here.distance_to(to) > 1.4:
-		if _way.is_empty() or _way_i >= _way.size() or _way[-1].distance_to(to) > 3.0:
+		if not (step == 1 and _pull) and (_way.is_empty() or _way_i >= _way.size() or _way[-1].distance_to(to) > 3.0):
 			var got = game.find_path(here, to)
 			if got != null:
 				_way = got
@@ -219,7 +301,7 @@ func _peanut(dt: float, me: Vector3) -> void:
 			if Vector2(q.x, q.z).length() < 0.4:
 				_way_i += 1
 			else:
-				_rat_v = move_toward(_rat_v, 2.6 if _sniff_t > 0.0 else 5.0, dt * 6.0)
+				_rat_v = move_toward(_rat_v, (5.2 if _hurry > 0.0 else 3.4) if _pull and step == 1 else 5.0, dt * 6.0)
 				var dir := Vector3(q.x, 0, q.z).normalized()
 				animal.global_position += dir * _rat_v * dt
 				animal.global_position.y = lerpf(animal.global_position.y, level.ground_at(animal.global_position.x, animal.global_position.z) if level.floor_of(animal.global_position) < 0 else me.y, minf(1.0, dt * 10.0))
@@ -265,7 +347,7 @@ func _blast(p: Vector3, r: float, who: Node) -> void:
 			h["node"].hp = 0.0
 			h["node"]._blow_up("blast")
 	for t in _tanks:
-		if t["up"] and p.distance_to(t["pos"]) < r * 0.8 + 2.5:
+		if t["up"] and p.distance_to((t["pos"] as Vector3) - Vector3(0, 0, 4.5)) < r * 0.8 + 3.0:
 			t["up"] = false
 			job_gone(t["id"])
 			act("wreck", ["tank", int(str(t["id"]).substr(4))])
@@ -342,7 +424,15 @@ func _tower_step(me: Vector3) -> void:
 func _auto() -> Vector3:
 	match step:
 		1:
-			return _spot("hole") if _sniff_t < 22.0 else game.me.global_position
+			var n: Array = thread.nearest(game.me.global_position)          # along the string, as you should
+			if n.is_empty():
+				return game.me.global_position
+			var row: PackedVector3Array = thread.pts[-1]
+			var i := 0
+			for k in row.size():
+				if row[k].distance_to(game.me.global_position) < row[i].distance_to(game.me.global_position):
+					i = k
+			return _spot("hole") if animal.global_position.distance_to(_spot("hole")) < 2.0 and i >= row.size() - 4 else row[mini(row.size() - 1, i + 3)]
 		2:
 			if not game.shots.packs_of(game.me).is_empty():
 				return _spot("hole")
@@ -360,7 +450,7 @@ func _auto() -> Vector3:
 
 
 func _auto_press() -> void:
-	if step == 1 and _sniff_t <= 0.0:
+	if step == 1 and not _pull and _t > 6.0:
 		_animal_key()
 	if step == 3 or step == 4:                     # the test player can't use the guns: the birds get tired of it after a while
 		for h in game.foes():

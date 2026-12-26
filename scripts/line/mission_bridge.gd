@@ -36,7 +36,7 @@ func _set_up() -> void:
 	for b in plan.get("builds", []):       # [x, y, compass degrees, "bags" / "gun" / "wire"]
 		_builds.append({"id": "build%d" % i, "pos": _pt((b as Array).slice(0, 2)), "yaw": float(b[2]), "kind": str(b[3]), "done": false})
 		i += 1
-	add_targets("pier", level.spots.get("piers", []), {"mark": "Bridge pillar", "text": "put a bomb pack on the pillar", "lift": 0.5, "bangs": 0, "burn": false, "r": 3.4})
+	add_targets("pier", level.spots.get("piers", []), {"mark": "Bridge pillar", "text": "put a bomb pack on the pillar", "lift": 0.5, "bangs": 0, "burn": false, "r": 4.4})
 
 
 func _ride() -> void:

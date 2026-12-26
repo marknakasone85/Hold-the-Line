@@ -68,7 +68,7 @@ func _step(n: int) -> void:
 			_guards("village", ["e_rifle", "e_storm", "e_rifle", "e_armor"])
 			for m in _masts:
 				if m["up"]:
-					bomb_job(m["id"], (m["pos"] as Vector3) + Vector3(0, 0.4, 0), "Aerial", "put a bomb pack on the aerial", "blow it up: hold E there", 3.2)
+					bomb_job(m["id"], (m["pos"] as Vector3) + Vector3(0, 0.4, 0), "Aerial", "put a bomb pack on the aerial", "blow it up: hold E there", 4.9)
 			say("sniper", "Drones over the village. Small, fast, and they talk to each other.", "b1", _spot("village"), 0.5)
 			game.hud.tip("drones", "A blinking drone over your head tells everybody where you are. Shoot it. If one dives at you, run!", 10.0)
 		3:
@@ -118,7 +118,7 @@ func _step(n: int) -> void:
 			_guards("hangar", ["e_rifle", "e_armor", "e_storm"])
 			for r in _racks:
 				if r["up"]:
-					bomb_job(r["id"], (r["pos"] as Vector3) + Vector3(0, 0.5, 0), "Drones", "put a bomb pack on the rack", "blow it up: hold E there", 3.2)
+					bomb_job(r["id"], (r["pos"] as Vector3) + Vector3(0, 0.5, 0), "Drones", "put a bomb pack on the rack", "blow it up: hold E there", 4.8)
 			game.uses.append({"id": "safe", "pos": _spot("safe"), "r": 2.4, "text": "Hold E: crack the safe", "secs": 10.0, "mark": "Safe", "job": "hold E there"})
 			say("hq", "You're in. Every drone he ever built is in that room. Leave none.", "g1", _spot("hangar_door"))
 

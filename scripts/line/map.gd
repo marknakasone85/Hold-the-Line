@@ -175,7 +175,7 @@ func _find_way(dt: float) -> void:
 	if _route_t > 0.0:
 		return
 	var to: Vector3 = game.mission.aim
-	if to == Vector3.INF or not game.me.active():
+	if to == Vector3.INF or not game.me.active() or game.mission.get("thread") != null and game.mission.step == 1:          # (through a minefield only the string knows the way)
 		_route = PackedVector3Array()
 		_route_t = 0.5
 		return
@@ -375,13 +375,21 @@ func _letter(p: Vector2, s: String, z: float) -> void:
 	_over.draw_string(_font, p + Vector2(-w * 0.5, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, DARK)
 
 
-## Something to pick up: three green bars, an orange dot, a blue shield.
+## Something to pick up: three brass bullets, an orange dot, a blue shield, a leaf, a banana.
 func _find(p: Vector2, kind: String, z: float) -> void:
 	match kind:
 		"ammo":
 			_over.draw_rect(Rect2(p - Vector2(4.8, 4.2) * z, Vector2(9.6, 8.4) * z), DARK)
 			for i in 3:
-				_over.draw_rect(Rect2(p + Vector2(-3.8 + i * 2.8, -3.2) * z, Vector2(2.0, 6.4) * z), GREEN)
+				var x := -3.8 + i * 2.8
+				_over.draw_colored_polygon(PackedVector2Array([p + Vector2(x, 3.2) * z, p + Vector2(x, -1.2) * z, p + Vector2(x + 1.0, -3.6) * z, p + Vector2(x + 2.0, -1.2) * z, p + Vector2(x + 2.0, 3.2) * z]), Color(1.0, 0.74, 0.30))
+		"leaf":
+			for q in [[1.5, DARK], [1.0, Color(0.5, 0.95, 0.35)]]:
+				var s: float = float(q[0]) * z
+				_over.draw_colored_polygon(PackedVector2Array([p + Vector2(-4.4, 3.6) * s, p + Vector2(-3.6, -1.4) * s, p + Vector2(0.4, -4.0) * s, p + Vector2(4.4, -4.4) * s, p + Vector2(3.8, -0.4) * s, p + Vector2(1.2, 3.0) * s]), q[1])
+		"banana":
+			for q in [[4.6, DARK], [2.6, Color(1.0, 0.85, 0.25)]]:
+				_over.draw_arc(p + Vector2(0, -3.4) * z, 5.2 * z, 0.35, PI - 0.35, 10, q[1], float(q[0]) * z * 0.9, true)
 		"grenade":
 			_dot(p, 2.6 * z, Color(1.0, 0.62, 0.2))
 			_over.draw_rect(Rect2(p + Vector2(-1.2, -5.6) * z, Vector2(2.4, 2.6) * z), Color(1.0, 0.62, 0.2))
@@ -418,6 +426,14 @@ func _paint_over() -> void:
 			var fp := _at(plan(f["to"]))
 			_ammo(fp, 4.4 * z)
 			o.draw_arc(fp, (8.0 + 2.0 * sin(game.clock * 6.0)) * z, 0, TAU, 20, GREEN, 2.0, true)
+	if m.get("thread") != null:                # Peanut's string through the minefield: exactly where it lies
+		for row in m.thread.pts:
+			var line := PackedVector2Array()
+			for p in row:
+				line.append(_at(plan(p)))
+			if line.size() > 1:
+				o.draw_polyline(line, DARK, 5.0 * z, true)
+				o.draw_polyline(line, Color(0.16, 1.0, 0.22), 2.8 * z, true)
 	# the way there: dots along the lanes
 	if _route.size() > 1:
 		var left := 2.0
@@ -529,7 +545,7 @@ func legend(on: Control, at: Vector2, gap := 27.0) -> float:
 	_over = on
 	var y := at.y
 	for row in [["you", "You, and where you're looking"], ["squad", "Your squad"], ["down", "Needs a hand: get to them"], ["foe", "Enemies somebody can see"], ["aim", "Where to go"], ["way", "The way there"],
-			["ammo", "Green box: ammo and armour"], ["f_ammo", "Ammo to pick up"], ["f_armor", "Armour plate"], ["f_grenade", "Grenade"], ["drum", "Red fuel drum: shoot it"], ["door", "A door you can go through"]]:
+			["ammo", "Green box: ammo and armour"], ["f_ammo", "Bullets: walk over them"], ["f_armor", "Armour plate: the same"], ["f_grenade", "Grenade: the same"], ["drum", "Red fuel drum: shoot it"], ["door", "A door you can go through"]]:
 		var p := Vector2(at.x + 12, y)
 		match row[0]:
 			"you":

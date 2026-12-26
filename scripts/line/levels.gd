@@ -17,7 +17,7 @@ const ROWS := [
 	{"n": 6, "id": "canyon", "name": "Canyon Road", "where": "A drone base cut into the cliffs. There's a storm coming, and that's good news.", "clock": "Jordan. 11:05.",
 		"end": "THE SKY IS EMPTY", "story": "The sand covers the tracks, yours too.\nEvery drone was built in the same factory. Nobody knows where."},
 	{"n": 7, "id": "jungle", "name": "Sloth Border", "where": "The Colonel's hidden camp, and the forest he's flattening.", "clock": "The Amazon. 06:30.",
-		"end": "THE FOREST STAYS", "story": "The sloths haven't noticed anything. That's how you know it went well."},
+		"end": "THE FOREST STAYS", "story": "Flash has his family back, and they all have their trees.\nThe Colonel got away to his mine. That's all right. We know where it is now."},
 	{"n": 8, "id": "bigdig", "name": "The Big Dig", "where": "Down into a pit you could lose a city in.", "clock": "The Atacama. 18:50.",
 		"end": "THE DIGGING STOPS", "story": "He wasn't digging for copper.\nThe crates are marked for an island that isn't on any map."},
 	{"n": 9, "id": "port", "name": "Container Port", "where": "Ten thousand steel boxes. The Admiral is in one of them.", "clock": "Sydney. 13:15.",

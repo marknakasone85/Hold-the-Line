@@ -761,11 +761,11 @@ func f_hint() -> String:
 	var w: Dictionary = troop.look()
 	if w.is_empty():
 		return ""
-	return "F: " + str({"wall": "break the wall", "truck": "turn it over", "tree": "shake the tree", "soldier": "send the gorillas"}[w["kind"]]) + (" (a banana first)" if troop.rest_t > 0.0 and troop.bananas > 0 else "")
+	return "F: " + str({"wall": "break the wall", "truck": "turn it over", "tree": "shake the tree", "soldier": "send the gorillas"}[w["kind"]]) + (" (with a banana)" if troop.rest_t > 0.0 and troop.bananas > 0 else "")
 
 
 func f_line() -> String:
-	return "F: gorillas %s   bananas %d" % ["going wild" if troop.wild_t > 0.0 else ("resting %d s" % ceili(troop.rest_t) if troop.rest_t > 0.0 else "ready"), troop.bananas] if troop and troop.friends else ""
+	return troop.line() if troop and troop.friends else ""
 
 
 func goodbye() -> String:

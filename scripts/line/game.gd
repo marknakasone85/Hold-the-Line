@@ -341,9 +341,10 @@ func take_over(f: Node) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## (Only the brains ask this. Whoever the sloth is after belongs to the sloth: your squad doesn't spoil it.)
 func enemies_of(u: Node) -> Array:
 	var p: Vector3 = u.global_position
-	var out := fighters.filter(func(o): return o.team != u.team and o.alive and not o.downed)
+	var out := fighters.filter(func(o): return o.team != u.team and o.alive and not o.downed and not (u.team == 1 and mission.hands_off(o)))
 	out.sort_custom(func(a, b): return p.distance_squared_to(a.global_position) < p.distance_squared_to(b.global_position))
 	return out
 
@@ -1162,6 +1163,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		mission.give_up()
 	elif e.is_action_pressed("up") and mission.step == 0:
 		mission.skip()
+	elif e.is_action_pressed("up") and mission.frozen():
+		mission.skip_scene()
 
 
 ## B: Barnaby's charges, then your own packs that are out there, and otherwise (engineers) a new pack goes down: on the wall
@@ -1217,7 +1220,7 @@ func _controls(dt: float) -> void:
 		break
 	c["yaw"] = _yaw + deg_to_rad(_kick.y)
 	c["pitch"] = clampf(_pitch + deg_to_rad(_kick.x), -1.5, 1.5)
-	if not on:
+	if not on or mission.frozen():
 		c["move"] = Vector2.ZERO
 		c["fire"] = false
 		return
@@ -1384,8 +1387,8 @@ func _use(dt: float, held: bool) -> void:
 				best = {"id": "help", "who": o, "pos": o.global_position, "text": "Hold E: get %s back up" % o.call_sign, "secs": G.REVIVE * (0.5 if me.kit_id == "medic" else 1.0) * (0.5 if Gear.tier("firstaid") > 0 else 1.0)}
 	if best.is_empty():
 		for u in uses:
-			var d2: float = (u["pos"] as Vector3).distance_to(me.global_position + Vector3(0, 0.8, 0))
-			if d2 < float(u["r"]) and d2 < bd:
+			var d2: float = mission.use_at(u, me.global_position).distance_to(me.global_position + Vector3(0, 0.8, 0))
+			if d2 < bd and mission.in_reach(u, me.global_position):
 				bd = d2
 				best = u
 	if best.get("id", "") != use_now.get("id", "") or best.get("who") != use_now.get("who"):
@@ -1479,7 +1482,7 @@ func _auto_step(dt: float) -> void:
 	for u in uses:
 		if str(u["id"]) == "mount":              # (it wouldn't know what to do with it)
 			continue
-		if (u["pos"] as Vector3).distance_to(me.global_position + Vector3(0, 0.8, 0)) < float(u["r"]) and (not b.sees or mission.auto_runs or me.global_position.distance_to(b.known) > 35.0):
+		if mission.in_reach(u, me.global_position) and (not b.sees or mission.auto_runs or me.global_position.distance_to(b.known) > 35.0):
 			use_t += dt
 			if wire:
 				use_now = u

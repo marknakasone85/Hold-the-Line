@@ -1467,7 +1467,7 @@ func got_ask(pid: int, e: int, what: String, args: Array) -> void:
 				v.take_hit(9999.0 if quiet else float(G.KNIFE["dmg"]), u.global_position, u.uid, v.chest(), "knife")
 		"use":
 			for x in game.uses.duplicate():
-				if str(x["id"]) == args[0] and (x["pos"] as Vector3).distance_to(args[1]) < 0.6 and (x["pos"] as Vector3).distance_to(u.global_position + Vector3(0, 0.8, 0)) < float(x["r"]) + 1.5:
+				if str(x["id"]) == args[0] and (x["pos"] as Vector3).distance_to(args[1]) < 0.6 and m.use_at(x, u.global_position).distance_to(u.global_position + Vector3(0, 0.8, 0)) < float(x["r"]) + 1.5:
 					m.on_use(x, u)
 					break
 		"help":
@@ -1482,13 +1482,8 @@ func got_ask(pid: int, e: int, what: String, args: Array) -> void:
 					game.finds.gone(args[0])
 					tell("found", [args[0]])
 					if str(o["kind"]) in ["banana", "leaf"]:          # (those are everybody's)
-						m.user = u
-						loud += 1
-						game.finds._take(str(o["kind"]))
-						loud -= 1
-						m.user = null
-					else:
-						tell_to(pid, "got", [str(o["kind"])])
+						game.finds.food(str(o["kind"]))
+					tell_to(pid, "got", [str(o["kind"])])
 					if str(o["kind"]) == "armor":
 						u.armor = minf(u.max_armor, u.armor + 45.0)
 		"plant":
@@ -1931,7 +1926,7 @@ func _told(what: String, a: Array) -> void:
 			if u:
 				var k: Dictionary = game.shots.plant(u, (a[1] as Vector3), a[2])
 				for x in game.uses:
-					if x.get("pack", false) and (x["pos"] as Vector3).distance_to(a[1]) < 0.6:
+					if x.get("pack", false) and m.use_at(x, a[1]).distance_to(a[1]) < 0.6:
 						k["task"] = x["id"]
 		"pack_gone":
 			for k in game.shots._packs.duplicate():
@@ -1948,7 +1943,10 @@ func _told(what: String, a: Array) -> void:
 		"found":
 			game.finds.gone(a[0])
 		"got":
-			if a[0] in game.finds.LOOK and me:
+			if a[0] in ["banana", "leaf"]:          # (the host has counted them)
+				game.hud.got(a[0], "+ " + str(game.finds.NAMES[a[0]]))
+				game.bank.play_flat("reload/rifle_b", 0.0, 1.15)
+			elif a[0] in game.finds.LOOK and me:
 				game.finds._take(a[0])
 				game.bank.play_flat("reload/rifle_b", 0.0, 1.15)
 		"refill":

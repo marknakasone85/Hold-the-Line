@@ -43,7 +43,8 @@ func _set_up() -> void:
 		_ammo_box(c)
 	for p in plan.get("mounts", []):
 		add_mount("hmg", _pt(p.slice(0, 2)), float(p[2]), 1.3)
-	add_targets("tank", level.spots.get("tanks", []), {"mark": "Fuel tank", "text": "put a bomb pack on the fuel tank", "lift": 0.4, "bangs": 6, "r": 3.8})
+	add_targets("tank", level.spots.get("tanks", []), {"mark": "Fuel tank", "text": "put a bomb pack on the fuel tank", "lift": 0.4, "bangs": 6, "r": 3.8,
+		"also": (level.props["tanks"] as Array).map(func(n: Node3D) -> Array: return ring_of(n.global_position, level.TANK_R + 1.0, 14, 0.4))})
 
 
 func _ride() -> void:

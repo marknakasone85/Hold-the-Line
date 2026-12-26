@@ -201,8 +201,8 @@ func _step(n: int) -> void:
 			_put("e_mg", "guard", at(131, 188), Vector3(-1, 0, 0))
 			for p in [[216, 200], [226, 200], [222, 210]]:
 				_put("e_rifle", "guard", at(p[0], p[1]), Vector3(-1, 0, 1))
-			bomb_job("radar", _radar(), "Radar", "put a bomb pack on the radar", "blow it up: hold E there", 3.4)
-			bomb_job("guns", _battery(), "Guns", "put a bomb pack in the gun battery", "blow them up: hold E there", 4.0)
+			bomb_job("radar", _radar(), "Radar", "put a bomb pack on the radar", "blow it up: hold E there", 3.4, ring_of(_radar() - Vector3(0, 0, 2.6), 2.6))
+			bomb_job("guns", _battery(), "Guns", "put a bomb pack in the gun battery", "blow them up: hold E there", 5.0)
 			say("hq", "You're in! Radar, guns, headquarters. Your call which one first.", "o1")
 		7:
 			title = "Crack the safe"

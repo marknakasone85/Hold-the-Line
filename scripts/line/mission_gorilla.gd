@@ -93,7 +93,7 @@ func _step(n: int) -> void:
 			aim_name = "Camp"
 			_guards("camp", ["e_rifle", "e_storm", "e_rifle", "e_armor"])
 			_houses("camp", 1, _spot("clearing"), ["e_rifle", "e_storm"])
-			game.hud.tip("troop", "F sends the gorillas at whatever you look at. Afterwards they need a rest, or a banana. Bunches hang on the plants.", 12.0)
+			game.hud.tip("troop", "F sends the gorillas at whatever you look at. Then they rest for 22 seconds. A banana gets them going at once, but it works without one, too.", 12.0)
 			say("engineer", "Soldiers with traps, right by their home. Tumbo doesn't look happy about it.", "c1", _spot("camp"))
 		4:
 			_check = _by(_spot("camp"))
@@ -375,19 +375,14 @@ func f_hint() -> String:
 		return ""
 	var tired := ""
 	if troop.rest_t > 0.0:
-		tired = " (a banana first)" if troop.bananas > 0 else " (in %d s)" % ceili(troop.rest_t)
+		tired = " (with a banana)" if troop.bananas > 0 else " (in %d s)" % ceili(troop.rest_t)
 	return "F: %s%s" % [{"wall": "break the wall", "truck": "turn it over", "tree": "shake the tree", "soldier": "send the gorillas"}[w["kind"]], tired]
 
 
 func f_line() -> String:
 	if troop == null or not troop.friends:
 		return ""
-	var s := "ready"
-	if troop.wild_t > 0.0:
-		s = "going wild"
-	elif troop.rest_t > 0.0:
-		s = "resting %d s" % ceili(troop.rest_t)
-	return "F: gorillas %s   bananas %d" % [s, troop.bananas]
+	return troop.line()
 
 
 # ---- 3: the camp

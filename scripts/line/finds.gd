@@ -1,11 +1,16 @@
 extends Node3D
 ## Things to find: ammo, grenades and armour plates in the houses and the streets. Walk over them and they're yours (if you
 ## have room for them). Enemies drop some too, and after a wave Home Plate sends a crate down on a parachute.
+## The ammo used to be flat and green: two children took it for banknotes ("was that random money across the map? we could not pick it
+## up or see if we got it", 2026-12-26). So: brass bullets standing in a box, its name over it when you're near (hud.gd _paint_finds, which
+## also says when your pockets are full), and hud.got() in the middle of the screen when you have it.
 
 const G := preload("res://scripts/line/guns.gd")
 const Plates := preload("res://scripts/line/plates.gd")
 const FALL := 5.5                    # metres a second under a parachute
-const LOOK := {"ammo": Color(0.45, 0.9, 0.45), "grenade": Color(1.0, 0.62, 0.2), "armor": Color(0.55, 0.78, 1.0), "banana": Color(1.0, 0.85, 0.25), "leaf": Color(0.5, 0.95, 0.35)}
+const LOOK := {"ammo": Color(1.0, 0.74, 0.30), "grenade": Color(1.0, 0.62, 0.2), "armor": Color(0.55, 0.78, 1.0), "banana": Color(1.0, 0.85, 0.25), "leaf": Color(0.5, 0.95, 0.35)}
+const NAMES := {"ammo": "AMMO", "grenade": "GRENADES", "armor": "ARMOUR PLATE", "banana": "BANANAS", "leaf": "LEAVES FOR FLASH"}
+const FULL := {"ammo": "your pockets are full", "grenade": "you can't carry more", "armor": "your armour is still good", "banana": "your pack is full", "leaf": "you have plenty"}
 const Banana := preload("res://scripts/line/banana.gd")
 
 var game: Node
@@ -60,9 +65,9 @@ func add(kind: String, p: Vector3, id := 0) -> void:
 		p = g["position"]
 	var n := Node3D.new()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = {"ammo": Color(0.17, 0.27, 0.13), "grenade": Color(0.20, 0.22, 0.13), "armor": Color(0.40, 0.44, 0.50), "banana": Color(0.94, 0.74, 0.10), "leaf": Color(0.30, 0.55, 0.16)}[kind]
+	mat.albedo_color = {"ammo": Color(0.86, 0.60, 0.22), "grenade": Color(0.20, 0.22, 0.13), "armor": Color(0.40, 0.44, 0.50), "banana": Color(0.94, 0.74, 0.10), "leaf": Color(0.30, 0.55, 0.16)}[kind]
 	mat.roughness = 0.6
-	mat.metallic = 0.5 if kind == "armor" else 0.0
+	mat.metallic = 0.5 if kind in ["armor", "ammo"] else 0.0
 	if kind == "leaf":
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.emission_enabled = true
@@ -74,7 +79,7 @@ func add(kind: String, p: Vector3, id := 0) -> void:
 	for part in _parts(kind):
 		var m := MeshInstance3D.new()
 		m.mesh = part[0]
-		m.material_override = mat
+		m.material_override = mat if part.size() < 3 else part[2]
 		m.transform = part[1]
 		m.visibility_range_end = 60.0
 		n.add_child(m)
@@ -105,14 +110,35 @@ func _parts(kind: String) -> Array:
 		return _mesh[kind]
 	var out := []
 	match kind:
-		"ammo":                       # three magazines lying together
-			for i in 3:
+		"ammo":                       # big brass bullets, standing in an open wooden box
+			var wood := StandardMaterial3D.new()
+			wood.albedo_color = Color(0.36, 0.25, 0.15)
+			wood.roughness = 0.9
+			for q in [[Vector3(0.44, 0.13, 0.025), Vector3(0, 0.065, 0.125)], [Vector3(0.44, 0.13, 0.025), Vector3(0, 0.065, -0.125)], [Vector3(0.025, 0.13, 0.27), Vector3(0.21, 0.065, 0)],
+					[Vector3(0.025, 0.13, 0.27), Vector3(-0.21, 0.065, 0)], [Vector3(0.42, 0.03, 0.25), Vector3(0, 0.015, 0)]]:
 				var b := BoxMesh.new()
-				b.size = Vector3(0.075, 0.05, 0.22)
-				out.append([b, Transform3D(Basis(Vector3.UP, -0.16 + i * 0.16), Vector3(-0.1 + i * 0.1, 0.03, 0.0))])
-			var p := BoxMesh.new()
-			p.size = Vector3(0.34, 0.13, 0.16)
-			out.append([p, Transform3D(Basis(), Vector3(0, 0.065, 0.2))])
+				b.size = q[0]
+				out.append([b, Transform3D(Basis(), q[1]), wood])
+			var brass := CylinderMesh.new()
+			brass.top_radius = 0.036
+			brass.bottom_radius = 0.040
+			brass.height = 0.17
+			brass.radial_segments = 12
+			brass.rings = 1
+			var tip := CylinderMesh.new()
+			tip.top_radius = 0.006
+			tip.bottom_radius = 0.030
+			tip.height = 0.075
+			tip.radial_segments = 12
+			tip.rings = 1
+			var lead := StandardMaterial3D.new()
+			lead.albedo_color = Color(0.62, 0.30, 0.16)
+			lead.metallic = 0.6
+			lead.roughness = 0.4
+			for i in 8:
+				var at := Vector3(-0.135 + (i % 4) * 0.09, 0.115, -0.052 + (i / 4) * 0.104)
+				out.append([brass, Transform3D(Basis(), at)])
+				out.append([tip, Transform3D(Basis(), at + Vector3(0, 0.122, 0)), lead])
 		"grenade":
 			for i in 2:
 				var s := SphereMesh.new()
@@ -226,7 +252,7 @@ func _physics_process(dt: float) -> void:
 				return
 			elif _full_t <= 0.0:
 				_full_t = 6.0
-				game.hud.note({"ammo": "Your pockets are full", "grenade": "You can't carry more grenades", "armor": "Your armour is still good", "banana": "Your pack is full of bananas", "leaf": "You have all the leaves you can carry"}[o["kind"]])
+				game.hud.got("", "%s: %s. It stays here for later." % [str(NAMES[o["kind"]]).capitalize(), FULL[o["kind"]]])
 
 
 func _process(_dt: float) -> void:
@@ -264,22 +290,31 @@ func _take(kind: String) -> bool:
 					s["spare"] = mini(most, int(s["spare"]) + int(g["mag"]) * (2 if s == me.gun() else 1))
 					got = true
 			if got:
-				game.hud.note("Ammo")
+				game.hud.got("ammo", "+ AMMO")
 			return got
 		"grenade":
 			if me.grenades >= int(me.kit.get("grenades", 0)) + 2:
 				return false
 			me.grenades += 1
-			game.hud.note("A grenade")
+			game.hud.got("grenade", "+1 GRENADE")
 			return true
 		"armor":
 			if me.armor > me.max_armor - 5.0:
 				return false
 			me.armor = minf(me.max_armor, me.armor + 45.0)
-			game.hud.note("Armour plate")
+			game.hud.got("armor", "+ ARMOUR PLATE")
 			return true
-		"leaf":
-			return is_instance_valid(game.mission.get("flash")) and game.mission.flash.found_leaves()
-		"banana":
-			return is_instance_valid(game.mission.get("troop")) and game.mission.troop.found_bananas()
+		"leaf", "banana":
+			var n := food(kind)
+			if n > 0:
+				game.hud.got(kind, "+%d %s" % [n, NAMES[kind]])
+			return n > 0
 	return false
+
+
+## Leaves and bananas are everybody's: how many more there are now. (wire.gd calls it when a friend has found some.)
+func food(kind: String) -> int:
+	var who = game.mission.get("flash" if kind == "leaf" else "troop")
+	if not is_instance_valid(who):
+		return 0
+	return who.found_leaves() if kind == "leaf" else who.found_bananas()

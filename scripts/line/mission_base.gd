@@ -304,6 +304,16 @@ func b_talks() -> bool:
 	return b_waits()
 
 
+## Is that one somebody else's business? Then your squad leaves him alone.
+func hands_off(_u: Node) -> bool:
+	return false
+
+
+## True while your keys do nothing, because you're watching something and don't see where you'd go.
+func frozen() -> bool:
+	return false
+
+
 ## True while the camera shows something: only the picture, the words and the radio, no buttons and no map.
 func film() -> bool:
 	return false
@@ -1323,8 +1333,37 @@ func blow_gate(who: Node = null) -> bool:
 
 # ---------------------------------------------------------------- things to do
 ## Something to put a bomb pack on: marked on the screen and the map, a gold pack blinks there.
-func bomb_job(id: String, p: Vector3, mark: String, text: String, job := "blow it up: hold E there", r := 3.6) -> void:
-	game.uses.append({"id": id, "pos": p, "r": r, "text": "Hold E: " + text, "secs": 2.5, "mark": mark, "job": job, "pack": true})
+## Something big has more than one side: `also` = more places where it can go (the nearest to you counts, wherever you come from. Two
+## children stood at the wrong side of a bulldozer: "took a while to find the exact place to press E", 2026-12-26).
+func bomb_job(id: String, p: Vector3, mark: String, text: String, job := "blow it up: hold E there", r := 3.6, also := []) -> void:
+	var u := {"id": id, "pos": p, "r": r, "text": "Hold E: " + text, "secs": 2.5, "mark": mark, "job": job, "pack": true}
+	if not also.is_empty():
+		u["also"] = also
+	game.uses.append(u)
+
+
+## Where E works for somebody standing at `from`: the nearest of its places.
+static func use_at(u: Dictionary, from: Vector3) -> Vector3:
+	var best: Vector3 = u["pos"]
+	for p in u.get("also", []):
+		if p is Vector3 and (p as Vector3).distance_squared_to(from) < best.distance_squared_to(from):
+			best = p
+	return best
+
+
+## Can somebody with his feet at `from` do it? (A bomb pack never goes on through the floor.)
+static func in_reach(u: Dictionary, from: Vector3) -> bool:
+	var p := use_at(u, from)
+	return p.distance_to(from + Vector3(0, 0.8, 0)) < float(u["r"]) and (not u.get("pack", false) or absf(p.y - from.y) < 2.5)
+
+
+## `n` places round something, `r` from its middle, on the ground there (for `also`).
+func ring_of(c: Vector3, r: float, n := 8, lift := 0.5) -> Array:
+	var out := []
+	for i in n:
+		var p := c + Vector3(sin(TAU * i / n), 0, cos(TAU * i / n)) * r
+		out.append(Vector3(p.x, level.ground_at(p.x, p.z) + lift, p.z))
+	return out
 
 
 func job_gone(id: String) -> void:
@@ -1339,7 +1378,7 @@ func has_job(id: String) -> bool:
 var _targets := {}                # group -> [{id, pos, up}]
 
 ## `what`: mark ("Bulldozer"), text (what E says), lift (how high the bomb pack goes), burn (a fire afterwards), bangs (how
-## many smaller ones follow).
+## many smaller ones follow), also (a list of more places for each of them: see bomb_job).
 func add_targets(group: String, points: Array, what: Dictionary) -> void:
 	var list := []
 	for i in points.size():
@@ -1352,7 +1391,9 @@ func ask_targets(group: String) -> void:
 	for t in _targets.get(group, []):
 		if t["up"]:
 			var w: Dictionary = t["what"]
-			bomb_job(t["id"], (t["pos"] as Vector3) + Vector3(0, float(w.get("lift", 0.4)), 0), str(w["mark"]), str(w["text"]), "blow it up: hold E there", float(w.get("r", 3.3)))
+			var also: Array = w.get("also", [])
+			var i := (_targets[group] as Array).find(t)
+			bomb_job(t["id"], (t["pos"] as Vector3) + Vector3(0, float(w.get("lift", 0.4)), 0), str(w["mark"]), str(w["text"]), "blow it up: hold E there", float(w.get("r", 3.3)), also[i] if i < also.size() else [])
 
 
 func targets_left(group: String) -> int:
@@ -1376,7 +1417,9 @@ func hit_targets(p: Vector3, r: float, who: Node, only := "") -> Array:
 		if only != "" and g != only:
 			continue
 		for t in _targets[g]:
-			if t["up"] and p.distance_to((t["pos"] as Vector3) + Vector3(0, 1, 0)) < r * 0.75 + 1.8:
+			var also: Array = (t["what"] as Dictionary).get("also", [])
+			var i := (_targets[g] as Array).find(t)
+			if t["up"] and p.distance_to(use_at({"pos": t["pos"], "also": also[i] if i < also.size() else []}, p) + Vector3(0, 1, 0)) < r * 0.75 + 1.8:
 				drop_target(t, true)
 				out.append(t)
 	return out
@@ -1404,7 +1447,8 @@ func _auto_bombs(safe: Vector3, last: Vector3) -> Vector3:
 	return last
 
 
-## A see-through gold bomb pack blinks where the real one goes, as long as the job is there to do.
+## A see-through gold bomb pack blinks where the real one goes, as long as the job is there to do, with a big gold arrow hopping over
+## it and a ring on the ground: you see both through the grass and through the thing itself. It's always on the side you're on.
 func _ghosts() -> void:
 	for id in _ghost.keys():
 		if not has_job(id):
@@ -1422,12 +1466,72 @@ func _ghosts() -> void:
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			bm.material = mat
+			mat.no_depth_test = true
 			m.mesh = bm
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			game.add_child(m)
-			m.global_position = u["pos"] + Vector3(0, 0.12, 0)
+			for part in _pointer():
+				m.add_child(part)
 			_ghost[id] = m
-		((_ghost[id].mesh as BoxMesh).material as StandardMaterial3D).albedo_color = Color(1.0, 0.82, 0.38, 0.45 + 0.35 * sin(game.clock * 5.0))
+		var g: MeshInstance3D = _ghost[id]
+		var p := use_at(u, game.me.global_position)
+		g.global_position = p + Vector3(0, 0.12, 0)
+		((g.mesh as BoxMesh).material as StandardMaterial3D).albedo_color = Color(1.0, 0.82, 0.38, 0.45 + 0.35 * sin(game.clock * 5.0))
+		var far: float = game.me.global_position.distance_to(p)
+		g.get_child(0).position.y = 1.5 + 0.16 * sin(game.clock * 5.0)
+		g.get_child(0).rotation.y = game.clock * 1.6
+		g.get_child(1).position.y = -float(p.y - _low(p)) - 0.06
+		(g.get_child(1) as Node3D).scale = Vector3.ONE * (1.0 + 0.10 * sin(game.clock * 5.0))
+		for c in g.get_children():
+			c.visible = far < 45.0
+
+
+var _lows := {}                   # the ground under each place, asked once
+
+func _low(p: Vector3) -> float:
+	var k := Vector3i((p * 10.0).round())
+	if not _lows.has(k):
+		var g: Dictionary = game.ground_under(p + Vector3(0, 0.3, 0))
+		_lows[k] = float(g["position"].y) if not g.is_empty() else p.y - 0.5
+	return _lows[k]
+
+
+## The arrow and the ring.
+func _pointer() -> Array:
+	var gold := StandardMaterial3D.new()
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold.albedo_color = Color(1.0, 0.80, 0.24)
+	var tip := CylinderMesh.new()
+	tip.top_radius = 0.26
+	tip.bottom_radius = 0.0
+	tip.height = 0.42
+	tip.radial_segments = 4
+	tip.rings = 1
+	tip.material = gold
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = tip
+	var shaft := BoxMesh.new()
+	shaft.size = Vector3(0.14, 0.34, 0.14)
+	shaft.material = gold
+	var s := MeshInstance3D.new()
+	s.mesh = shaft
+	s.position.y = 0.37
+	arrow.add_child(s)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(1.0, 0.80, 0.24, 0.75)
+	var t := TorusMesh.new()
+	t.inner_radius = 0.92
+	t.outer_radius = 1.02
+	t.rings = 40
+	t.ring_segments = 6
+	t.material = glow
+	var ring := MeshInstance3D.new()
+	ring.mesh = t
+	for m in [arrow, s, ring]:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [arrow, ring]
 
 
 ## A green box on the ground: hold E and your pockets are full again.
@@ -1490,10 +1594,10 @@ func _on_use(u: Dictionary) -> void:
 		return
 	if u.get("pack", false):
 		game.uses.erase(u)
-		var pack: Dictionary = game.shots.plant(by(), u["pos"], Vector3.UP)
+		var pack: Dictionary = game.shots.plant(by(), use_at(u, by().global_position), Vector3.UP)
 		pack["task"] = u["id"]
 		if not b_waits():
-			game.hud.tip("packs", "Get well back, then press B.", 7.0)
+			game.hud.tip("packs", "Get well back, then press B. One by one or all together, as you like: B sets off every pack %s." % ("you've put down yourself" if game.wire else "you've put down"), 10.0)
 		say("engineer", "Pack's on. Get back and light it up!", "o_%s" % u["id"], u["pos"], 0.7)
 	if str(u["id"]) == "board":
 		game.uses.erase(u)
@@ -1547,6 +1651,11 @@ func goodbye() -> String:
 	return animal_kind if is_instance_valid(animal) else ""
 
 
+## The scene for it (a script like farewell.gd).
+func goodbye_scene() -> String:
+	return "res://scripts/line/farewell.gd"
+
+
 func _finish() -> void:
 	if game.wire:
 		game.wire.finish()
@@ -1565,7 +1674,7 @@ func _finish() -> void:
 	if Profile.has_method("save"):
 		Profile.save()
 	if goodbye() != "" and (not game.auto or Settings.has_arg("farewell")):          # first: goodbye to whoever helped you
-		farewell = (load("res://scripts/line/farewell.gd") as GDScript).new()
+		farewell = (load(goodbye_scene()) as GDScript).new()
 		game.add_child(farewell)
 		farewell.play(game, goodbye(), animal_name)
 		await farewell.finished
