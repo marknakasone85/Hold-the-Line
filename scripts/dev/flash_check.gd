@@ -133,8 +133,15 @@ func _start(me: Node) -> void:
 	await key("animal")
 	await until(func(): return f.filming(), 9.0)
 	await wait(0.7)
+	var many: int = me.grenades
+	var packs: int = g.shots._packs.size()
+	await key("boom")
+	await key("grenade")
+	ok("B and G do nothing while you watch", g.shots._packs.size() == packs and me.grenades == many and f.filming())
 	await key("up")
 	ok("Space skips it", not f.filming())
+	await wait(0.4)
+	ok("and you don't jump for it", me.is_on_floor())
 	await until(func(): return f.job == "idle", 8.0)
 	ok("and he does it all the same", not is_instance_valid(foe) or not foe.alive)
 	ok("he's back with you", f.job == "idle", f.job)
@@ -250,7 +257,9 @@ func _somebody(me: Node, far: float) -> Node:
 			break
 	if best == Vector3.INF:
 		best = m._by(me.global_position + Vector3(0, 0, far))
-	return m._put("e_rifle", "guard", best, best - me.global_position)
+	var foe: Node = m._put("e_rifle", "guard", best, best - me.global_position)
+	foe.hp = 9000.0                        # (the squad is good at this: nobody may be quicker than Flash here)
+	return foe
 
 
 func _look_at(u: Node3D) -> void:

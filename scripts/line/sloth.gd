@@ -32,6 +32,7 @@ var often := [15.0, 23.0]             # seconds between two of his own ideas
 var _own_t := 16.0
 var _own := false                     # this one is his own idea
 var _all := false                     # everybody watches this one
+var _paid := false                    # it cost a leaf
 var _t := 0.0
 var _who: Node = null
 var _spot := Vector3.ZERO
@@ -153,7 +154,8 @@ func order(what: Dictionary, by: Node = null) -> String:
 	_for = by
 	_own = false
 	_all = false
-	if leaves > 0:
+	_paid = leaves > 0
+	if _paid:
 		leaves -= 1
 	else:
 		nap = NAP
@@ -446,8 +448,10 @@ func _home() -> void:
 func _turn_up() -> void:
 	if _next == "tiptoe":
 		if not is_instance_valid(_who) or not _who.alive:
-			if not _own:
+			if not _own and _paid:
 				leaves += 1                    # somebody else was quicker: he keeps the leaf for later
+			elif not _own:
+				nap = 0.0
 			_home()
 			return
 		_spot = _behind(_who, 2.6)

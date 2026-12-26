@@ -1095,6 +1095,10 @@ func on_my_reload(secs: float, empty: bool) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if me == null or auto or hud.menu_up and not e.is_action_pressed("menu"):
 		return
+	if mission.frozen() and not e.is_action_pressed("menu"):          # (only Space does something: on with it)
+		if e.is_action_pressed("up"):
+			mission.skip_scene()
+		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = Settings.mouse_sensitivity / maxf(1.0, _zoom_now())
 		if orders.on and hud.map.big:
@@ -1163,8 +1167,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		mission.give_up()
 	elif e.is_action_pressed("up") and mission.step == 0:
 		mission.skip()
-	elif e.is_action_pressed("up") and mission.frozen():
-		mission.skip_scene()
 
 
 ## B: Barnaby's charges, then your own packs that are out there, and otherwise (engineers) a new pack goes down: on the wall
@@ -1220,6 +1222,10 @@ func _controls(dt: float) -> void:
 		break
 	c["yaw"] = _yaw + deg_to_rad(_kick.y)
 	c["pitch"] = clampf(_pitch + deg_to_rad(_kick.x), -1.5, 1.5)
+	if mission.frozen():                      # you're watching something: whatever you held down is let go
+		for k in ["jump", "sprint", "grenade", "reload"]:
+			c[k] = false
+		_no_jump = true
 	if not on or mission.frozen():
 		c["move"] = Vector2.ZERO
 		c["fire"] = false
