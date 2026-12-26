@@ -197,6 +197,9 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   something didn't work. Now the whole row can be clicked, the button says BUY, and `_say()` tells what happened or how many coins are missing. Test with real mouse
   clicks: `scripts/dev/shop_clicks.gd` (`team_show.gd` calls the buttons directly, so it can't notice a click that doesn't arrive). **Whatever a person clicks needs a
   test that clicks.**
+- **What you bought is on the gun from the first moment** (the owner, after 1.0.1: the 3x sight "doesn't always show up, but it does after a while"): the gun was put into your
+  hands (`game.take_over`) before `Arms.put_on` had fitted the parts, so you had the plain one until you changed guns. Always `put_on` first, then `take_over`. Test:
+  `scripts/dev/parts_check.gd --kit=...` (every part, every class, with the real keys; also `--quick` with a level, a mode or over the Wi-Fi).
 - Tips have their own setting (`line_help`), because `show_help` may be off from the vehicle game.
 - **Monster Hunt** (2026-12-25, eight hunts, the owner's idea): table `beasts.gd`, body and brain `beast.gd` + `beast_<id>.gd`, story `mission_hunt.gd` +
   `hunt_<id>.gd`; how it's built and what each one's trick is: `design/MONSTER_HUNT.md`. Tests: `hunt_check.gd` (real keys), `hunt_storm.gd` (interrupts every

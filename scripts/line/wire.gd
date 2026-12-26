@@ -2062,10 +2062,9 @@ func _welcomed(d: Dictionary) -> void:
 	mine.copy = false
 	mine.call_sign = Net.player_name(Net.my_id())
 	_dress(mine)
-	game.take_over(mine)
-	Arms.put_on(mine)
+	Arms.put_on(mine)                      # before take_over(), which puts the gun into your hands
 	Gear.put_on(mine)
-	game.on_my_weapon()
+	game.take_over(mine)
 	game.mission.lead = mine
 	for o in d["finds"]:
 		if o is Array and fits(o, TELLS["find"]) and o[1] in game.finds.LOOK:

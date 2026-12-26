@@ -663,9 +663,9 @@ func _make_us() -> void:
 		you = "Player 1"
 	var p := _check
 	var m: Node = game.add_fighter(1, game.kit, you, p, 0.0)
+	Arms.put_on(m)                         # first what you bought, then the gun goes into your hands: the other way round it was the plain one
+	Gear.put_on(m)                         # until you changed guns (the owner: the 3x sight "doesn't always show up, but it does after a while")
 	game.take_over(m)
-	Arms.put_on(m)
-	Gear.put_on(m)
 	var kits := _four()
 	for i in 4:
 		var f: Node = game.add_fighter(1, kits[i], str(signs[i]), p + Vector3(-3.0 + i * 1.8, 0.2, 2.0), 0.0)
