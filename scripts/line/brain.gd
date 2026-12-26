@@ -59,7 +59,6 @@ var _stuck_n := 0
 var _aside_until := -1.0         # stuck on something the walking map doesn't know: a few steps to the side first
 var _aside := Vector3.ZERO
 var _aside_sd := 1.0
-var _other_way := -1.0           # until then: round the other side of a car, this side is blocked
 var _frag_t := 0.0
 var _side := 1.0
 var _wander_t := 0.0
@@ -636,7 +635,7 @@ func _steer(dt: float) -> void:
 	elif _stuck > 1.1:
 		_stuck = 0.0
 		_stuck_n += 1
-		_other_way = -1.0 if game.clock < _other_way else game.clock + 4.5
+		_turn_round()
 		_flank = Vector3.INF
 		if tactic == "flank":
 			tactic = ""
@@ -676,30 +675,159 @@ func _round_drums(dir: Vector3) -> Vector3:
 	return dir
 
 
-## The walking map doesn't know about cars and wrecks: slide along their sides.
+## The walking map doesn't know about cars, parked helicopters and wrecks. When one stands across the way to the next point: past its corners, by the
+## shorter side, and it stays with that side. (Before, whoever came to the nose or the tail was sent back to the side he came from: more than half of
+## them never got round a helicopter, scripts/dev/round_check.gd.)
+const NEAR := 0.5                       # so close (m) to its side is too close
+const WIDE := 0.95                      # and so far out they walk round its corners
+
+var _round := {}                        # the one we're walking round: h, to (the corner), t (until then it's the right one), side, till (as long with that side)
+
 func _round_hulls(dir: Vector3) -> Vector3:
+	if _pi >= _path.size():
+		return dir
 	for q in game.hulls + game.blocks:
 		var h = q[0] if q is Array else q          # blocks: [node, half its width, half its length]
 		if not is_instance_valid(h):
 			continue
-		var hx := float(q[1]) if q is Array else 1.45
-		var hz := float(q[2]) if q is Array else 3.8
-		var p: Vector3 = h.global_transform.affine_inverse() * me.global_position
-		if absf(p.x) > hx + 1.25 or absf(p.z) > hz + 1.4 or absf(p.y) > 3.0:
+		var far: Vector3 = h.global_position - me.global_position
+		if absf(far.x) > 16.0 or absf(far.z) > 16.0 or absf(far.y) > 5.0:
 			continue
-		var side := signf(p.x) if absf(p.x) > 0.25 else _side
-		var turn: bool = game.clock < _other_way          # a wall or a drum is in the way on this side
-		if turn and absf(p.z) > hz + 0.1:
-			side = -side if absf(p.x) > 0.6 else _side
-		var ax: Vector3 = _flat(h.global_basis.x).normalized()
-		var az: Vector3 = _flat(h.global_basis.z).normalized()
-		var along := az * signf(dir.dot(az) if absf(dir.dot(az)) > 0.05 else p.z)
-		if absf(p.z) > hz + 0.1:
-			return (ax * side + dir * 0.35).normalized()         # at the nose or the tail: out to the side first
-		if turn:                       # back to the nose or the tail it came from
-			along = -along
-		return (along + ax * side * clampf(hx + 1.15 - absf(p.x), 0.0, 1.2)).normalized()
+		var b := _box_of(h, float(q[1]) if q is Array else 1.45, float(q[2]) if q is Array else 3.8)
+		var inv: Transform3D = h.global_transform.affine_inverse()
+		var p3: Vector3 = inv * me.global_position
+		var p := Vector2(p3.x, p3.z)
+		if absf(p3.y) > 3.0 or not b.grow(5.0).has_point(p):
+			continue
+		# where to: the next point of the way that isn't inside it
+		var i := _pi
+		var t := _in(inv, _path[i])
+		while i < _path.size() - 1 and b.grow(NEAR + 0.1).has_point(t):
+			i += 1
+			t = _in(inv, _path[i])
+		_pi = i
+		if b.grow(NEAR + 0.1).has_point(t):        # it ends in there: beside it is near enough
+			t = _out_of(b.grow(NEAR + 0.2), t)
+			if p.distance_to(t) < 0.7:
+				_pi = _path.size()
+				return Vector3.ZERO
+		var from := p
+		var push := Vector2.ZERO
+		if b.grow(NEAR).has_point(p):              # against its side already: away from it as well
+			from = _out_of(b.grow(NEAR + 0.05), p)
+			push = (from - p).normalized() * 0.7
+		if not _crosses(b.grow(NEAR - 0.05), from, t):
+			if _round.get("h") == h:
+				_round = {}
+			if push != Vector2.ZERO or i > 0 and b.grow(NEAR + 1.5).has_point(p):
+				return _flat(h.global_basis * Vector3((t - p).normalized().x + push.x, 0, (t - p).normalized().y + push.y)).normalized()
+			continue
+		if _round.get("h") != h or game.clock > float(_round["t"]) or p.distance_to(_round["to"]) < 0.35:
+			_choose_side(h, b, from, t)
+		var to: Vector2 = ((_round["to"] as Vector2) - p).normalized() + push
+		return _flat(h.global_basis * Vector3(to.x, 0, to.y)).normalized()
 	return dir
+
+
+## The first corner to go to: the shortest way round, on the side we've begun with (the other one when that's blocked).
+func _choose_side(h: Node3D, b: Rect2, p: Vector2, t: Vector2) -> void:
+	var same: bool = _round.get("h") == h and game.clock < float(_round["till"])
+	var stay := float(_round["side"]) if same else 0.0
+	var w := b.grow(WIDE)
+	var c := [w.position, Vector2(w.end.x, w.position.y), w.end, Vector2(w.position.x, w.end.y)]
+	var tight := b.grow(NEAR - 0.05)
+	var best := INF
+	var to := Vector2.INF
+	var side := 0.0
+	for s in [1, -1]:
+		if stay != 0.0 and s != int(stay):
+			continue
+		for first in 4:
+			if p.distance_to(c[first]) < 0.4 or _crosses(tight, p, c[first]):
+				continue
+			var l := p.distance_to(c[first])
+			var at: Vector2 = c[first]
+			for k in 4:
+				if not _crosses(tight, at, t):
+					l += at.distance_to(t)
+					if k == 0 and (at - p).cross(t - p) * s < 0.0:          # one corner only: it belongs to the side it lies on
+						l += 0.5
+					if l < best:
+						best = l
+						to = c[first]
+						side = s
+					break
+				var n: Vector2 = c[posmod(first + s * (k + 1), 4)]
+				l += at.distance_to(n)
+				at = n
+	if to == Vector2.INF:
+		if stay != 0.0:                         # not on this side any more: look at both
+			_round = {}
+			_choose_side(h, b, p, t)
+			return
+		to = _out_of(w, p)
+	_round = {"h": h, "to": to, "t": game.clock + 0.4, "side": side, "till": float(_round["till"]) if same else game.clock + 6.0}
+
+
+## This side of it is blocked (a wall, a drum): the other one for a while.
+func _turn_round() -> void:
+	if is_instance_valid(_round.get("h")) and float(_round["side"]) != 0.0:
+		_round["side"] = -float(_round["side"])
+		_round["t"] = -1.0
+		_round["till"] = game.clock + 6.0
+
+
+static func _in(inv: Transform3D, p: Vector3) -> Vector2:
+	var q: Vector3 = inv * p
+	return Vector2(q.x, q.z)
+
+
+## The nearest point on the edge of r for something inside it.
+static func _out_of(r: Rect2, p: Vector2) -> Vector2:
+	var a := [p.x - r.position.x, r.end.x - p.x, p.y - r.position.y, r.end.y - p.y]
+	match a.find(a.min()):
+		0:
+			return Vector2(r.position.x, p.y)
+		1:
+			return Vector2(r.end.x, p.y)
+		2:
+			return Vector2(p.x, r.position.y)
+	return Vector2(p.x, r.end.y)
+
+
+## Does the way from a to c go through r?
+static func _crosses(r: Rect2, a: Vector2, c: Vector2) -> bool:
+	var d := c - a
+	var t0 := 0.0
+	var t1 := 1.0
+	for k in 2:
+		if absf(d[k]) < 0.0001:
+			if a[k] <= r.position[k] or a[k] >= r.end[k]:
+				return false
+			continue
+		var u := (r.position[k] - a[k]) / d[k]
+		var v := (r.end[k] - a[k]) / d[k]
+		t0 = maxf(t0, minf(u, v))
+		t1 = minf(t1, maxf(u, v))
+	return t0 < t1
+
+
+## How much room it takes on the ground, from its own shapes (its x and z): measured once, and again when it's a wreck.
+static func _box_of(h: Node3D, hx: float, hz: float) -> Rect2:
+	var up: bool = h.get("alive") == true
+	if h.has_meta("room") and (h.get_meta("room") as Array)[0] == up:
+		return h.get_meta("room")[1]
+	var b := Rect2(-hx, -hz, hx * 2.0, hz * 2.0)
+	var inv := h.global_transform.affine_inverse()
+	for c in h.find_children("*", "CollisionShape3D", true, false):
+		var k := c as CollisionShape3D
+		if k.disabled or not k.shape is BoxShape3D or not k.get_parent() is PhysicsBody3D:
+			continue
+		var a: AABB = inv * k.global_transform * AABB((k.shape as BoxShape3D).size * -0.5, (k.shape as BoxShape3D).size)
+		if a.position.y < 1.7 and a.size.x < 14.0 and a.size.z < 14.0:          # (a rotor over your head isn't in the way)
+			b = b.merge(Rect2(a.position.x, a.position.z, a.size.x, a.size.z))
+	h.set_meta("room", [up, b])
+	return b
 
 
 # ---------------------------------------------------------------- aiming and pulling the trigger

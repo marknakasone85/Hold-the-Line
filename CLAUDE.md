@@ -204,6 +204,9 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
 - **PLAY TOGETHER as two children would, with the real mouse at real speed**: `scripts/dev/wifi_clicks.sh` (71 s: host, join, soldier, every lobby button, a fight, buying a part
   between two levels, the next level, home; `--typed` the number, `--size=1280x720`). `wire_check.sh` starts games with flags and never sees a button. It found that the soldier picked
   in the lobby wasn't remembered, so the shop showed the wrong gun (`team_room._you`, `Net.pick_kit`).
+- **Round cars, parked helicopters and wrecks** (`brain._round_hulls`; the walking map doesn't know them): past the corners by the shorter side, staying with that side. The old
+  way sent everybody who reached the nose or the tail back again: 33 of 64 never got round. `game.blocks` / `game.hulls`; the size comes from the thing's own boxes. Test:
+  `scripts/dev/round_check.gd` (level 4). Found because the test player took 25 minutes on level 4 once: a run without MISSION DONE is a bug report, even with 0 errors.
 - Tips have their own setting (`line_help`), because `show_help` may be off from the vehicle game.
 - **Monster Hunt** (2026-12-25, eight hunts, the owner's idea): table `beasts.gd`, body and brain `beast.gd` + `beast_<id>.gd`, story `mission_hunt.gd` +
   `hunt_<id>.gd`; how it's built and what each one's trick is: `design/MONSTER_HUNT.md`. Tests: `hunt_check.gd` (real keys), `hunt_storm.gd` (interrupts every

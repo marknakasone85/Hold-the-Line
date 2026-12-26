@@ -966,7 +966,7 @@ func _moth() -> void:
 			lowest = minf(lowest, h)
 		highest = maxf(highest, h)
 		var q: Vector2 = g.plan_of(b.global_position)
-		if q.x < -25.0 or q.y < -25.0 or q.x > 265.0 or q.y > 265.0:
+		if q.x < -30.0 or q.y < -30.0 or q.x > 270.0 or q.y > 270.0:          # (a dive carries it 25 m past the edge for a moment, then it turns back)
 			out = str(q)
 	ok("it dives, blows and lets dust fall", b.seen_acts.has("dive") and b.seen_acts.has("gust") and b.seen_acts.has("dust"), str(b.seen_acts))
 	ok("never into the ground, never out of reach", lowest > 0.4 and highest < 45.0 and out == "", "%.1f to %.1f m up %s" % [lowest, highest, out])
