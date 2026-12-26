@@ -75,6 +75,9 @@ func _run() -> void:
 	await wait(4.5)
 	ok("he's back with you", f.job == "idle", f.job)
 	f.leaves = 0
-	ok("no leaf, no slap", f.order({}) != "")
+	f.nap = 9.0
+	ok("no leaf and just done something: a nap", f.order({}) != "")
+	f.nap = 0.0
+	ok("rested, he does it without a leaf", f.order({}) == "" and f.nap > 15.0)
 	print("SLAP %d failed" % bad)
 	root.get_node("Settings").quit_game(bad)

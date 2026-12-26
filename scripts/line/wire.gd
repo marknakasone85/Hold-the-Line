@@ -2524,7 +2524,7 @@ func _digest() -> String:
 	var o := PackedStringArray()
 	var b = game.level.get("breakables")
 	o.append("broken=%d" % (b.list.filter(func(x): return x["gone"]).size() if b else 0))
-	o.append("mines=%d/%d" % [game.mines.list.filter(func(x): return x["known"]).size(), game.mines.list.size()])
+	o.append("mines=%d/%d" % [game.mines.list.filter(func(x): return x["known"]).size(), game.mines.list.size()] + ("/%d" % m.thread.pts.reduce(func(n, row): return n + row.size(), 0) if m.get("thread") != null else ""))          # (and the rat's string)
 	o.append("riders=%d" % game.fighters.filter(func(u): return "riding" in u and u.riding != null).size())
 	o.append("flying=%d" % game.fighters.filter(func(u): return u.kit_id in ["e_heli", "e_drone"] and u.alive and not u.has_meta("thing")).size())
 	o.append("wrecks=%d" % game.hulls.filter(func(u): return is_instance_valid(u) and not u.alive).size())

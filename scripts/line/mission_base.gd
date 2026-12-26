@@ -309,6 +309,11 @@ func hands_off(_u: Node) -> bool:
 	return false
 
 
+## Nothing may happen to that one now (everybody is watching what does).
+func spared(_u: Node) -> bool:
+	return false
+
+
 ## True while your keys do nothing, because you're watching something and don't see where you'd go.
 func frozen() -> bool:
 	return false
@@ -1482,8 +1487,8 @@ func _ghosts() -> void:
 		g.get_child(0).rotation.y = game.clock * 1.6
 		g.get_child(1).position.y = -float(p.y - _low(p)) - 0.06
 		(g.get_child(1) as Node3D).scale = Vector3.ONE * (1.0 + 0.10 * sin(game.clock * 5.0))
-		for c in g.get_children():
-			c.visible = far < 45.0
+		g.get_child(0).visible = far < 45.0 and far > 2.6          # (not right in your face)
+		g.get_child(1).visible = far < 45.0
 
 
 var _lows := {}                   # the ground under each place, asked once

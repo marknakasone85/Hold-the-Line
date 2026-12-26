@@ -95,6 +95,8 @@ there: it shows what the host says. Your own soldier moves, looks and shoots at 
   5. `_place()` runs on every computer: nothing by chance in it that you can stand on, bump into or shoot at. A new kind of thing that's
      thrown: `node.set_meta("look", ["bolt"])` before `lob()`, and `look_node()` makes one from that.
   Then its number goes into `TOGETHER` in `beasts.gd`, when `scripts/dev/wire_check.sh hunt5 latehunt5` has passed.
+* Something to put a bomb pack on that's big: give `bomb_job` / `add_targets` more places (`also`), or E only works on one side of it.
+  `scripts/dev/charge_check.gd` walks up to every one from 16 sides.
 * A new message: a row in `TELLS` or `ASKS` (wire.gd) with its types, and `NET_VERSION` (game_data.gd) goes up.
 * Tests: `scripts/dev/wire_check.sh` (all) or `scripts/dev/wire_check.sh late rough`. By hand: `--wifi-host --people=2`,
   `--wifi-find`, `--wifi-join=127.0.0.1`, always with `--port=` and `--disc-port=` of your own, `--bad-wifi=90,5,14,2.5`,

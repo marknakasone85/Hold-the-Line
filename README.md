@@ -16,7 +16,7 @@ Thirteen places, each with its own trick, its own weather, and its own animal wh
 <table>
 <tr>
 <td width="50%"><img src="screenshots/hold/canyon-road.jpg" width="100%" alt="A fortress front carved into a red cliff"><br><b>Canyon Road.</b> A drone base behind a carved cliff. There's a storm coming, and that's good news.</td>
-<td width="50%"><img src="screenshots/hold/sloth-border.jpg" width="100%" alt="A colourful village on stilts in the jungle"><br><b>Sloth Border.</b> A village on stilts, tunnels, and Flash, the quietest spy there is.</td>
+<td width="50%"><img src="screenshots/hold/sloth-border.jpg" width="100%" alt="A colourful village on stilts in the jungle"><br><b>Sloth Border.</b> A village on stilts, tunnels, and Flash, the quietest spy there is. At the end you find out why he helps you.</td>
 </tr>
 <tr>
 <td><img src="screenshots/hold/big-dig.jpg" width="100%" alt="A giant orange digger at sunset"><br><b>The Big Dig.</b> Down into a pit you could lose a city in.</td>

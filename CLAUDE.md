@@ -211,6 +211,15 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
 - **Monster Hunt** (2026-12-25, eight hunts, the owner's idea): table `beasts.gd`, body and brain `beast.gd` + `beast_<id>.gd`, story `mission_hunt.gd` +
   `hunt_<id>.gd`; how it's built and what each one's trick is: `design/MONSTER_HUNT.md`. Tests: `hunt_check.gd` (real keys), `hunt_storm.gd` (interrupts every
   attack: whatever an attack begins must end in `_stop_act()`), whole hunts with `--line-mode=hunt --hunt=N --line-auto --auto-skill=4`.
+- **What two children didn't understand** (2026-12-26, 1.0.3; they played the whole campaign over the Wi-Fi, no technical bugs): the sloth level (he didn't seem to fight, nobody
+  knew why he helps: now slap scenes, his own ideas in a fight, and `rescue.gd` at the end, see `design/LEVELS.md`); the rat's way through the minefield (now a bright green string,
+  `thread.gd`, also on the map; it goes round the mines); where exactly E works for a bomb pack (it only did on one side of big things: `use_at`, `also`, a gold arrow and a ring) and
+  whether you blow things up one by one or all together (both; the screen says so); green ammo that looked like banknotes and couldn't be picked up with full pockets (now brass
+  bullets with a name over them, `hud.got`, "stays here for later"); bananas that ran out while the gorillas still helped (on purpose: the banana only saves them the rest; now said).
+  **The lesson: whatever can be picked up, pressed or followed says its name and what to do when you're near, and says so when it doesn't work.** Tests: `flash_check.gd`
+  (`--line-step=2` and `5`), `rat_check.gd`, `charge_check.gd` (every level with bomb packs), `rescue_show.gd`, `kids_show.gd`, `kin_show.gd`; `wire_check.sh string sloth driver rescue`.
+- Godot renames a second node of the same name (`Soft_fern` becomes `@Soft_fern@7`): never look for nodes by their name's beginning, give them a meta.
+- Something that has only just been made (a soldier) may not have arrived on a friend's computer when a message about him does: wait for him (`mission_jungle._slap_film`).
 - **A hole in a wall is only a way if somebody fits through** (`place_base._fits_through`; test `scripts/dev/holes_check.gd`): the fire team walked against a
   cupboard behind one for ten minutes. A test run that takes far longer than usual is a bug report: look at where he stood.
 - **Merging a helper's copy**: three ways, against the state he really started from; a newer base takes back what changed since (it cost the front page once).

@@ -320,15 +320,25 @@ func slap_seen(by_whom: Node, who: Node) -> void:
 ## The scene, on this computer: `for_whom` = whose it is (0 = everybody's).
 func _slap_film(for_whom: int, who: int) -> void:
 	var u: Node = game.by_uid(who)
+	for i in 12:                           # a friend's computer: he has only just come into the world, and hasn't arrived here yet
+		if u != null or game.wire == null or game.wire.host:
+			break
+		await get_tree().create_timer(0.1).timeout
+		u = game.by_uid(who)
 	if u == null or game.me == null or for_whom != 0 and for_whom != game.me.uid or game.auto and not Settings.has_arg("farewell"):
 		return
 	if for_whom != 0 and game.me.riding:
 		return
 	flash.watch(u)
+	print("LINE a scene with Flash: %s" % ("everybody's" if for_whom == 0 else "yours"))
 
 
 func hands_off(u: Node) -> bool:
 	return flash != null and flash.job in ["show", "lurk", "gone", "tiptoe", "slap"] and is_instance_valid(flash._who) and flash._who == u
+
+
+func spared(u: Node) -> bool:
+	return u.team == 0 and flash != null and flash._all and hands_off(u)
 
 
 func film() -> bool:

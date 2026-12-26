@@ -51,6 +51,10 @@ for n in range(1, 9):
     TESTS["latehunt%d" % n] = ["somebody comes in late, hunt %d" % n, 80, HOST + " --people=1 --line-level=1 --line-mode=hunt --hunt=%d --line-step=3" % n, [JOIN], [20]]
 for n in range(1, 14):
     TESTS["crowdlevel%d" % n] = ["level %d with three people, on Normal" % n, 2400, HOST + " --people=3 --difficulty=normal --line-level=%d" % n, [JOIN, JOIN], [0, 0]]
+TESTS["string"] = ["the rat's green string through the minefield", 45, HOST + " --people=2 --line-level=4 --line-step=1", [JOIN], [0]]
+TESTS["sloth"] = ["Flash shows you what he does, and both of you see it", 60, HOST + " --people=2 --line-level=7 --line-step=2 --farewell", [JOIN + " --farewell"], [0]]
+TESTS["driver"] = ["the last bulldozer, and the driver behind you", 420, HOST + " --people=2 --line-level=7 --line-step=5 --farewell", [JOIN + " --farewell"], [0]]
+TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --line-level=7 --line-step=7 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["crowdfive"] = ["all five seats taken: the fight for the square", 110, HOST + " --people=5 --line-step=4", [JOIN] * 4, [0, 0, 0, 0]]
 QUICK = [t for t in TESTS if t != "full" and not t.startswith(("level", "whole", "hunt", "crowd"))]
 bad = 0
@@ -229,7 +233,7 @@ def run(name, port):
         if name == "crash" and now >= 34 and not killed:
             killed = True
             procs[0].kill()
-        if (name.startswith(("level", "whole", "hunt", "crowd")) or name == "ending") and all("WIRE the results" in Log(x).text for x in paths):
+        if (name.startswith(("level", "whole", "hunt", "crowd")) or name in ["ending", "rescue"]) and all("WIRE the results" in Log(x).text for x in paths):
             over += 1
             if over > 6:          # both have seen the end: that's all
                 break
@@ -268,7 +272,20 @@ def judge(name, h, f, fs):
         ok("the level ends for both", h.has("MISSION DONE") and f.has("MISSION DONE") and h.has("WIRE the results") and f.has("WIRE the results"), " ".join(re.findall(r"MISSION DONE t=\d+", h.text)))
         r = f.last() or {"kills": 0, "shots": 0, "hits": 0, "downs": 0}
         ok("the friend has fought, too", r["kills"] > 0 and r["hits"] > 0, "%d shots, %d hits, %d enemies, %d times down" % (r["shots"], r["hits"], r["kills"], r["downs"]))
-    if name in ["flight", "wire", "guns", "flags", "force"] or name.startswith("late") and name != "late" and not "hunt" in name:
+    if name == "string":
+        n = [max([int(r["more"].get("mines", "0/0/0").split("/")[2]) for r in x.rows.values() if r["more"].get("mines", "").count("/") == 2] or [0]) for x in (h, f)]
+        ok("the string lies there for both", n[0] > 20 and abs(n[0] - n[1]) < 3, "%d and %d bits of it" % tuple(n))
+    if name in ["sloth", "driver"]:
+        n = [x.count("LINE a scene with Flash: everybody's") for x in (h, f)]
+        ok("both see him do it", n[0] >= 1 and n[0] == n[1], "%d and %d times" % tuple(n))
+        t = [[float(v) for v in re.findall(r"LINE Flash's scene is over after ([\d.]+) s", x.text)] for x in (h, f)]
+        ok("and then the game goes on for both", all(len(a) >= 1 and max(a) < 12.0 for a in t), str(t))
+    if name == "driver":
+        ok("on with the next step", h.has("STEP 6 ") and any(r["step"] == 6 for r in f.rows.values()))
+    if name == "rescue":
+        ok("the rescue ends by itself", not h.has("took too long") and not f.has("took too long"))
+        ok("the level ends for both", h.has("MISSION DONE") and f.has("MISSION DONE") and h.has("WIRE the results") and f.has("WIRE the results"))
+    if name in ["flight", "wire", "guns", "flags", "force", "string", "sloth", "driver"] or name.startswith("late") and name != "late" and not "hunt" in name:
         compare(h, f)
         smooth(f)
         things(h, f)

@@ -88,7 +88,22 @@ till they're like unconscious... It's pretty funny." `sloth.gd` (what he does), 
   in ridiculous slow motion while the hand grows enormous, and SLAP: the soldier spins away, stars round his head. FAMILY: he
   sits there dizzy and vanishes in a puff. REALISTIC: out cold on the ground.
 - **F on a bulldozer or the fuel:** he carries the charge there and pats it; B sets it off once he's clear.
-- **F with nothing in sight:** he goes up to the canopy and marks everybody (as before).
+- **F with nothing in sight:** he goes up to the canopy and marks everybody (as before). F on a soldier brings him down again.
+
+2026-12-26, after two children had played the whole campaign: "they did not understand the sloth level, you see the sloth but he is not
+fighting. I would not change the map, but having the sloth do something where it has its own sloth slap cut scenes would be good. what would
+make more sense is at the end have the sloth come in at the bulldozers... at the end you realize the reason the sloth is your ally is because
+you have defeated the people that captured its family, so there is a cut scene of the soldiers and flash rescuing flash's family and also
+saving their trees." So:
+
+- **The first slap** comes by itself, 6 seconds after the clearing, and everybody watches it (`_first_slap`, `sloth.perform`). F has the same
+  scene for whoever pressed it (`slap_seen`); Space skips it, your keys do nothing and nobody can hurt you meanwhile. Your squad leaves his man
+  alone (`hands_off`), and the plants in front of the camera duck (`place_jungle_plants.part`).
+- **He fights by himself** every 15 to 23 seconds, at the bulldozers every 9 to 14, without a leaf (`_by_himself`). Out of leaves he still does
+  what you ask, and then has a nap of 20 seconds.
+- **At the bulldozers** he's there before you, waving. When the last one burns, the driver stands behind you, and Flash behind him (`_last_slap`).
+- **The keys** are in the Colonel's safe, with a tag: CAGES. Then `rescue.gd`: Mama with the flower, the baby with the leaf, Grandpa with the
+  glasses (`models_animal_flash.gd` build("mama")...), one last guard, the red crosses on the trees, and all four on their own branch.
 
 ## Goodbye to the animals (the owner's idea)
 

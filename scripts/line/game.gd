@@ -559,7 +559,7 @@ var safe_until := {}                # uid -> until when nobody can hurt them: a 
 
 
 func is_protected(u: Node) -> bool:
-	return u.team == 1 and (not playing or clock < float(safe_until.get(u.uid, -1.0)))
+	return u.team == 1 and (not playing or clock < float(safe_until.get(u.uid, -1.0))) or mission.spared(u)
 
 
 ## Deeper than this nobody can stand: under water over their heads, or off the map. Worked out once the place is built.

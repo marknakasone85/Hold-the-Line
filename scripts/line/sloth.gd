@@ -243,6 +243,8 @@ func _part(a: Vector3, b: Vector3, r: float) -> void:
 
 
 func _over() -> void:
+	if not film.is_empty():
+		print("LINE Flash's scene is over after %.1f s" % film["t"])
 	film = {}
 	for c in game.level.get_children():
 		if c.has_method("part"):

@@ -29,13 +29,16 @@ func _run() -> void:
 	var cuts := {}
 	m._finish()
 	var t := 0.0
+	var most := 26.0
 	while t < 60.0 and (m.farewell != null or t < 0.5):
 		if is_instance_valid(m.farewell):
 			cuts[m.farewell._cut] = true
+			if m.farewell.get_script().resource_path.ends_with("rescue.gd"):          # (level 7: a whole story)
+				most = 48.0
 		await process_frame
 		t += 1.0 / 60.0
 	for i in 60:
 		await process_frame
-	var ok: bool = m.farewell == null and cuts.size() >= 4 and t < 26.0
+	var ok: bool = m.farewell == null and cuts.size() >= 4 and t < most
 	print("GOODBYE level %d: %s with the %s, %d pictures, over after %.1f s" % [n, "PASS" if ok else "FAIL", m.goodbye(), cuts.size(), t])
 	root.get_node("Settings").quit_game(0 if ok else 1)

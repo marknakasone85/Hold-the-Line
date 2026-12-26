@@ -688,7 +688,7 @@ func _paint_finds(sz: Vector2, me: Node) -> void:
 		if game.finds.fits(o["kind"]):
 			_txt(q, str(game.finds.NAMES[o["kind"]]), 17, Color(game.finds.LOOK[o["kind"]], a), HORIZONTAL_ALIGNMENT_CENTER)
 			_txt(q + Vector2(0, 17), "walk over it" if not o["kind"] in ["banana", "leaf"] else "walk under it", 13, Color(INK, a * 0.8), HORIZONTAL_ALIGNMENT_CENTER)
-		else:
+		elif (o["pos"] as Vector3).distance_to(me.global_position) < 4.5:
 			_txt(q, "%s: %s" % [game.finds.NAMES[o["kind"]], game.finds.FULL[o["kind"]]], 14, Color(DIM, a * 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -732,10 +732,10 @@ func _paint_gun(sz: Vector2, me: Node) -> void:
 			near = minf(near, me.global_position.distance_to(k["pos"]))
 		var ok: bool = near > float(G.SATCHEL["blast"])
 		extra = "B: SET OFF THE PACK"
-		_txt(Vector2(sz.x * 0.5, sz.y * 0.76), ("SAFE: press B" if packs == 1 else "SAFE: press B, all %d go off together" % packs) if ok else "TOO CLOSE: get %d m further away" % maxi(1, int(float(G.SATCHEL["blast"]) - near) + 1), 24, GREEN if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(Vector2(sz.x * 0.5, sz.y * 0.735), ("SAFE: press B" if packs == 1 else "SAFE: press B, %s go off together" % ("both" if packs == 2 else "all %d" % packs)) if ok else "TOO CLOSE: get %d m further away" % maxi(1, int(float(G.SATCHEL["blast"]) - near) + 1), 24, GREEN if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
 		var more: int = game.uses.filter(func(u): return u.get("pack", false)).size()
 		if more > 0 and out.any(func(k): return k.has("task")):          # one by one or all together? Both work, and it says so
-			_txt(Vector2(sz.x * 0.5, sz.y * 0.76 + 24.0), "or put the other %s on first, and blow them up together" % ("one" if more == 1 else str(more)), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(Vector2(sz.x * 0.5, sz.y * 0.735 + 23.0), "or put the other %s on first, and blow them up together" % ("one" if more == 1 else str(more)), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.pixel and game.pixel.line() != "":
 		extra = game.pixel.line() + ("     " + extra if extra != "" else "")
 	if game.mission.f_line() != "":
