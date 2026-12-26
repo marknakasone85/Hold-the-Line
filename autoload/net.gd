@@ -368,6 +368,9 @@ func _free_kit(want: String, but := 0) -> String:
 func pick_kit(kit: String) -> void:
 	if side != "line" or not kit in KITS:
 		return
+	if _free_kit(kit, my_id()) == kit:          # who you picked is who you are: next time, and in the team room, too
+		Profile.data["line_kit"] = kit
+		Profile.save()
 	if is_host():
 		_give_kit(1, kit)
 	elif is_online():

@@ -69,7 +69,7 @@ func ready_() -> bool:
 ## O. What to tell the player ("" = it's on its way).
 func call_() -> String:
 	if Gear.tier("drone") == 0:
-		return "Pixel, the drone guy, works for medals: see the team room"
+		return "Pixel, the drone guy, costs coins: see the team room"
 	if _up > 0.0:
 		return "The drone is up: %d s" % ceili(_up)
 	if _wait > 0.0:

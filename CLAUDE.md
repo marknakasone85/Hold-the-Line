@@ -200,6 +200,10 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
 - **What you bought is on the gun from the first moment** (the owner, after 1.0.1: the 3x sight "doesn't always show up, but it does after a while"): the gun was put into your
   hands (`game.take_over`) before `Arms.put_on` had fitted the parts, so you had the plain one until you changed guns. Always `put_on` first, then `take_over`. Test:
   `scripts/dev/parts_check.gd --kit=...` (every part, every class, with the real keys; also `--quick` with a level, a mode or over the Wi-Fi).
+- Everything else the team room sells: `scripts/dev/gear_check.gd` (a level with nothing and one with everything: armour, speed, bombs, helping, and after starting again).
+- **PLAY TOGETHER as two children would, with the real mouse at real speed**: `scripts/dev/wifi_clicks.sh` (71 s: host, join, soldier, every lobby button, a fight, buying a part
+  between two levels, the next level, home; `--typed` the number, `--size=1280x720`). `wire_check.sh` starts games with flags and never sees a button. It found that the soldier picked
+  in the lobby wasn't remembered, so the shop showed the wrong gun (`team_room._you`, `Net.pick_kit`).
 - Tips have their own setting (`line_help`), because `show_help` may be off from the vehicle game.
 - **Monster Hunt** (2026-12-25, eight hunts, the owner's idea): table `beasts.gd`, body and brain `beast.gd` + `beast_<id>.gd`, story `mission_hunt.gd` +
   `hunt_<id>.gd`; how it's built and what each one's trick is: `design/MONSTER_HUNT.md`. Tests: `hunt_check.gd` (real keys), `hunt_storm.gd` (interrupts every

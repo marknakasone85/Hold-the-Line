@@ -58,7 +58,7 @@ func setup() -> void:
 	box.add_child(_view)
 	_world = Node3D.new()
 	_view.add_child(_world)
-	_gun = str((G.KIT.get(str(Profile.data.get("line_kit", "rifleman")), G.KIT["rifleman"])["guns"] as Array)[0])          # yours is on the table
+	_gun = str((G.KIT.get(_you(), G.KIT["rifleman"])["guns"] as Array)[0])          # yours is on the table
 	_room()
 	_people()
 	_shop()
@@ -239,7 +239,7 @@ func _room() -> void:
 
 
 func _people() -> void:
-	var kit := str(Profile.data.get("line_kit", "rifleman"))
+	var kit := _you()
 	var done := int(Profile.data.get("line_done", 0))
 	var dog := done >= 3
 	# [kit, where, which way they look (degrees), what they do]
@@ -452,11 +452,17 @@ func _armoury() -> void:
 	_label(_list, "A part is yours for good. Click it to take it off or put it on again. Only one at each place.", 15, Color(0.7, 0.7, 0.68))
 
 
+## Which soldier you are. With friends: the one you have in this game (somebody else may have had yours).
+func _you() -> String:
+	var kit := str(Net.players.get(Net.my_id(), {}).get("kit", "")) if Net.is_online() else ""
+	return kit if G.KIT.has(kit) else str(Profile.data.get("line_kit", "rifleman"))
+
+
 ## Who carries this gun: parts for somebody else's don't help you.
 func _carrier(gun: String) -> String:
 	if Arms.SIDES.has(gun):
 		return ""
-	var you := str(Profile.data.get("line_kit", "rifleman"))
+	var you := _you()
 	var names := []
 	for k in G.KIT:
 		if gun in G.KIT[k]["guns"]:
