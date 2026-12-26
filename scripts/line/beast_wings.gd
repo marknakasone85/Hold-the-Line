@@ -25,8 +25,18 @@ func shares() -> Array:
 	return ["up", "dives", "climbs"]
 
 
+## Fighting, it stays over the map: the same place, but not beyond the edge. (The mountains round it are 65 m high. It took their height for a point out
+## there, came back in with it, and hung 70 m over you, where nobody can hit it.)
+func _on_map(p: Vector3) -> Vector3:
+	if mood != "fight":
+		return p
+	var half := Vector2(float(game.level_plan["size"][0]), float(game.level_plan["size"][1])) * 0.5
+	return Vector3(clampf(p.x, -half.x, half.x), p.y, clampf(p.z, -half.y, half.y))
+
+
 ## The highest thing at p: the ground or a roof.
 func top_at(p: Vector3) -> float:
+	p = _on_map(p)
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 70.0, p.z), Vector3(p.x, -20.0, p.z), 1)
 	var h: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
 	var g: float = game.level.ground_at(p.x, p.z)
@@ -34,6 +44,7 @@ func top_at(p: Vector3) -> float:
 
 
 func over(p: Vector3, h: float) -> Vector3:
+	p = _on_map(p)
 	var g: float = game.level.ground_at(p.x, p.z)
 	return Vector3(p.x, maxf(g + h, top_at(p) + 5.0), p.z)
 
@@ -55,11 +66,7 @@ func come_down() -> void:
 
 
 func air_to(p: Vector3, speed_: float, then := Callable()) -> void:
-	if mood == "fight":                    # it stays over the map, where you can see it
-		var half := Vector2(float(game.level_plan["size"][0]), float(game.level_plan["size"][1])) * 0.5
-		p.x = clampf(p.x, -half.x, half.x)
-		p.z = clampf(p.z, -half.y, half.y)
-	air_goal = p
+	air_goal = _on_map(p)                  # it stays over the map, where you can see it
 	air_speed = speed_
 	_air_then = then
 
@@ -160,6 +167,8 @@ func _wing(dt: float) -> void:
 	var near := air_goal != Vector3.INF and global_position.distance_to(air_goal) < 12.0
 	air_vel = air_vel.lerp(want, minf(1.0, dt * (4.0 if near else 1.9)))
 	global_position += air_vel * dt
+	if mood == "fight":                    # (just past the edge the mountains begin)
+		global_position.y = maxf(global_position.y, game.level.ground_at(global_position.x, global_position.z) + 1.0)
 	var flat := Vector2(air_vel.x, air_vel.z).length()
 	var was := yaw
 	if flat > 3.5 and (action == "" or mood == "film"):
@@ -203,7 +212,7 @@ func _swooping(dt: float) -> void:
 			if absf(d.y) < 5.0 and absf(d.dot(dir)) < 3.0 and absf(d.dot(Vector3(-dir.z, 0, dir.x))) < float(row.get("sweeps", 3.0)):
 				_swoop["hit"][o.uid] = true
 				swoop_hits(o)
-	if u >= 1.0:
+	if u >= 1.0 or u > 0.55 and _on_map(p) != p:          # (over the edge of the map it turns back at once)
 		_swoop = {}
 		air_vel *= 0.4                         # (it brakes with its wings: or it would be off the map)
 		swoop_over()

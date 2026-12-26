@@ -970,6 +970,14 @@ func _moth() -> void:
 			out = str(q)
 	ok("it dives, blows and lets dust fall", b.seen_acts.has("dive") and b.seen_acts.has("gust") and b.seen_acts.has("dust"), str(b.seen_acts))
 	ok("never into the ground, never out of reach", lowest > 0.4 and highest < 45.0 and out == "", "%.1f to %.1f m up %s" % [lowest, highest, out])
+	# somebody stands at the very edge: behind it are mountains 65 m high
+	highest = 0.0
+	for q in [Vector2(4.0, 4.0), Vector2(236.0, 6.0), Vector2(120.0, 3.0), Vector2(5.0, 234.0)]:
+		for i in 12:
+			var o := Vector2.from_angle(i * TAU / 12.0) * 26.0
+			var goal: Vector3 = b._on_map(b.over(m.at(q.x + o.x, q.y + o.y), 13.0))
+			highest = maxf(highest, goal.y - m.level.ground_at(goal.x, goal.z))
+	ok("nor when you stand at the edge of the map", highest < 30.0, "%.1f m up" % highest)
 	b._stop_act()
 	b._swoop = {}
 	b.plan_ = ""
