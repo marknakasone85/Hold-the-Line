@@ -9,6 +9,7 @@ const Map := preload("res://scripts/line/map.gd")
 const Keys := preload("res://scripts/line/keys.gd")
 const Icons := preload("res://scripts/line/gun_icons.gd")
 const Scope := preload("res://scripts/line/view_guns_scope.gd")
+const Helper := preload("res://scripts/line/helper.gd")
 const WallMap := preload("res://scripts/line/wall_map.gd")
 
 const INK := Color(0.94, 0.95, 0.92)
@@ -25,6 +26,7 @@ var game: Node
 var draw: Control
 var map: Control                    # small in the corner, big with M
 var keys: Control                   # every button, with H
+var helper: Node                    # the animal: its card, its name, its scene (helper.gd)
 var _coins: Array = []             # [text, seconds left]
 var left_end := 96.0               # where the list of what to do ends, on the left
 var font: Font
@@ -66,6 +68,9 @@ func setup(g: Node) -> void:
 	keys = Keys.new()
 	add_child(keys)
 	keys.setup(g, self)
+	helper = Helper.new()
+	add_child(helper)
+	helper.setup(g, self)
 	_build_pause()
 
 
@@ -94,8 +99,8 @@ static func words(t: String) -> String:
 
 
 func on_dead(u: Node, s: Node, how: String) -> void:
-	if how in ["gorilla", "sloth"]:
-		_feed.append([("The gorillas: %s" if how == "gorilla" else "SLAP! %s") % G.KIT[u.kit_id]["name"], 3.0])
+	if how in ["gorilla", "sloth", "roo"]:
+		_feed.append([{"gorilla": "The gorillas: %s", "sloth": "SLAP! %s", "roo": "KICK! %s"}[how] % G.KIT[u.kit_id]["name"], 3.0])
 		if _feed.size() > 4:
 			_feed.pop_front()
 		return
@@ -136,6 +141,11 @@ func banner(what: String, next := "", now := false) -> void:
 		return
 	_ban = [what, next]
 	_ban_t = 5.0
+
+
+## Nothing else is being said in the middle (a tip that has only just begun can wait).
+func quiet() -> bool:
+	return _ban_t <= 0.0 and _ban_next.is_empty() and (_tips.is_empty() or _tip_t < 0.4) and map.k < 0.5
 
 
 ## Each tip shows once a game (or again after a long while), one at a time.
@@ -265,7 +275,7 @@ func _process(dt: float) -> void:
 		for f in _feed:
 			f[1] = float(f[1]) - dt
 		_feed = _feed.filter(func(f): return float(f[1]) > 0.0)
-		if not _tips.is_empty() and game.playing:
+		if not _tips.is_empty() and game.playing and not helper.meeting():
 			_tip_t += dt
 			if _tip_t > float(_tips[0][1]):
 				_tips.pop_front()
@@ -317,10 +327,12 @@ func _paint() -> void:
 		return
 	if game.mission.done:
 		return
-	if game.mission.film():
+	if game.mission.watching():
 		map.shrink()
 		if game.mission.has_method("paint_film"):          # a monster hunt
 			game.mission.paint_film(self, sz)
+		if not game.mission.film():
+			helper.paint_film(sz)
 		_paint_subtitles(sz)
 		_paint_banner(sz)
 		if _fade > 0.0:
@@ -337,6 +349,7 @@ func _paint() -> void:
 		_paint_scope(sz)
 	_paint_strikes(sz, me)
 	_paint_finds(sz, me)
+	helper.paint_name(sz)
 	_paint_marks(sz, me)
 	if game.mounted:
 		_paint_mount(sz)
@@ -362,7 +375,12 @@ func _paint() -> void:
 	_paint_coins(sz)
 	_paint_got(sz)
 	_paint_banner(sz)
-	_paint_tip(sz)
+	if me.active() and not scoped and not game.orders.on:
+		helper.paint_card(sz)
+	if helper.meeting():
+		helper.paint_meet(sz)
+	else:
+		_paint_tip(sz)
 	_paint_under_map(sz, me)
 	_paint_orders(sz, me)
 	if game.mission.has_method("paint_over"):          # a monster hunt: its health, its weak spot, the red on the ground
@@ -377,7 +395,7 @@ func _paint_banner(sz: Vector2) -> void:
 	if _ban_t <= 0.0:
 		return
 	var a := minf(1.0, minf((5.0 - _ban_t) * 5.0, _ban_t * 1.6))
-	var c := Vector2(sz.x * 0.5, sz.y * 0.31)
+	var c := Vector2(sz.x * 0.5, sz.y * 0.31 if not helper.meeting() else maxf(sz.y * 0.31, helper.bottom + 58.0))
 	var w := maxf(_wide(_ban[0], 40), _wide(_ban[1], 21)) + 80.0
 	var mid := Color(0.01, 0.015, 0.02, 0.62 * a)
 	var out := Color(0.01, 0.015, 0.02, 0.0)
@@ -667,7 +685,7 @@ func _paint_got(sz: Vector2) -> void:
 		var all := 1.9 if str(g[0]) != "" else 2.6
 		var a := clampf(float(g[2]) * 2.0, 0.0, 1.0)
 		var pop := 1.0 + 0.5 * maxf(0.0, 1.0 - (all - float(g[2])) * 6.0)          # it jumps out, then it stays still
-		var c: Color = game.finds.LOOK.get(g[0], DIM)
+		var c: Color = game.finds.LOOK.get(g[0], DIM) if str(g[0]) != "helper" else Helper.COAT
 		_txt(Vector2(sz.x * 0.5, sz.y * 0.57 - (_got.size() - 1 - i) * 36.0), str(g[1]), int((27 if str(g[0]) != "" else 18) * pop), Color(c, a), HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -738,8 +756,6 @@ func _paint_gun(sz: Vector2, me: Node) -> void:
 			_txt(Vector2(sz.x * 0.5, sz.y * 0.735 + 23.0), "or put the other %s on first, and blow them up together" % ("one" if more == 1 else str(more)), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.pixel and game.pixel.line() != "":
 		extra = game.pixel.line() + ("     " + extra if extra != "" else "")
-	if game.mission.f_line() != "":
-		extra = game.mission.f_line() + ("     " + extra if extra != "" else "")
 	_txt(r - Vector2(0, 74), extra, 17, GOLD if packs > 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	if _wep_t > 0.0 and Settings.line_help:
 		_txt(r - Vector2(0, 158), str(g["how"]), 17, Color(INK, minf(1.0, _wep_t)), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -904,18 +920,7 @@ func _paint_marks(sz: Vector2, me: Node) -> void:
 		if best != Vector3.INF and me.global_position.distance_to(best) > 3.0:
 			_diamond(_spot(sz, best + Vector3(0, 0.8, 0)), GREEN, "ammo  %d m" % int(me.global_position.distance_to(best)), 0.95)
 			tip("ammo", "You're low on ammo. Green boxes fill your pockets: follow the green marker.", 8.0)
-	# enemies somebody has marked (a pigeon, a drone...): seen through walls
-	for u in game.fighters:
-		if u.team == 0 and u.alive and game.is_marked(u):
-			var head: Vector3 = u.global_position + Vector3(0, 2.15, 0)
-			if game.cam.is_position_behind(head):
-				continue
-			var m2: Vector2 = game.cam.unproject_position(head)
-			if not Rect2(-40, -40, sz.x + 80, sz.y + 80).has_point(m2):          # beside the picture (far to the side the numbers get huge)
-				continue
-			var fade := clampf(float(game.marked[u.uid]) - game.clock, 0.0, 1.0)
-			draw.draw_colored_polygon(PackedVector2Array([m2 + Vector2(-7, -11), m2 + Vector2(7, -11), m2]), Color(RED, 0.9 * fade))
-			draw.draw_polyline(PackedVector2Array([m2 + Vector2(-7, -11), m2 + Vector2(7, -11), m2, m2 + Vector2(-7, -11)]), Color(0, 0, 0, 0.7 * fade), 1.5)
+	_paint_marked(sz)
 	if not game.calls.mark.is_empty():
 		var s2 := _spot(sz, (game.calls.mark["pos"] as Vector3) + Vector3(0, 1.0, 0))
 		var a := clampf(float(game.calls.mark["t"]) / 1.5, 0.0, 1.0)
@@ -938,6 +943,23 @@ func _paint_marks(sz: Vector2, me: Node) -> void:
 		elif u.is_player and me.ads < 0.5 and dd > 12.0:          # a friend far away or behind you: where to
 			var s5 := _spot(sz, top)
 			_txt(s5[0], "%s  %d m" % [u.call_sign, int(dd)], 16, Color(0.62, 0.82, 1.0, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Enemies somebody has marked (a pigeon, a drone...): seen through walls.
+func _paint_marked(sz: Vector2, big := 1.0) -> void:
+	for u in game.fighters:
+		if u.team == 0 and u.alive and game.is_marked(u):
+			var head: Vector3 = u.global_position + Vector3(0, 2.15, 0)
+			if game.cam.is_position_behind(head):
+				continue
+			var m2: Vector2 = game.cam.unproject_position(head)
+			if not Rect2(-40, -40, sz.x + 80, sz.y + 80).has_point(m2):          # beside the picture (far to the side the numbers get huge)
+				continue
+			var fade := clampf(float(game.marked[u.uid]) - game.clock, 0.0, 1.0)
+			var l := m2 + Vector2(-7, -11) * big
+			var r := m2 + Vector2(7, -11) * big
+			draw.draw_colored_polygon(PackedVector2Array([l, r, m2]), Color(RED, 0.9 * fade))
+			draw.draw_polyline(PackedVector2Array([l, r, m2, l]), Color(0, 0, 0, 0.7 * fade), 1.5 * big)
 
 
 ## Somebody needs a hand: a heart.
@@ -1107,7 +1129,10 @@ func _paint_mount(sz: Vector2) -> void:
 func _paint_down(sz: Vector2, me: Node) -> void:
 	_txt(Vector2(sz.x * 0.5, sz.y * 0.42), "YOU'RE HIT" if Settings.blood else "YOU'RE DOWN", 52, RED if Settings.blood else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var h := float(me.get_meta("help", 0.0))
-	if h > 0.0:
+	var dog: String = helper.rescue()
+	if dog != "":
+		_txt(Vector2(sz.x * 0.5, sz.y * 0.42 + 42), dog, 24, GREEN, HORIZONTAL_ALIGNMENT_CENTER)
+	elif h > 0.0:
 		_txt(Vector2(sz.x * 0.5, sz.y * 0.42 + 42), "Somebody's got you. Hold on.", 24, GREEN, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		var hope := "Nobody can reach you. Back to the checkpoint: %d s" if game.alone() else ("Your squad is coming: %d s" if game.wire == null else "Your friends can help you up (E). Back in: %d s")
@@ -1373,6 +1398,8 @@ func _show_numbers() -> void:
 		["People you picked up", str(st["revives"])], ["Fuel drums blown up", str(st["drums"])], ["Times you went down", str(st["downs"])]]
 	if game.mission.has_method("numbers"):
 		rows = game.mission.numbers(acc)
+	elif game.mission.helped > 0 and str((Helper.WHO.get(str(game.mission.animal_kind), {}) as Dictionary).get("row", "")) != "":
+		rows.append([Helper.WHO[str(game.mission.animal_kind)]["row"], str(game.mission.helped)])
 	for r in rows:
 		var h := HBoxContainer.new()
 		var a := Label.new()

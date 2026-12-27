@@ -74,7 +74,7 @@ func _step(n: int) -> void:
 			put_animal("elephant", "Lotus", _by(_spot("stable")), PI * 0.5)
 			say("engineer", "I brought a blueprint, sandbags, two guns and a lot of wire. Where do you want them?", "b1", _spot("west"))
 			say("hq", "You have about a minute and a half before their first wave.", "b2")
-			game.hud.tip("animal", "Lotus the elephant pushes trucks and wrecks off the road. Look at one and press F.", 10.0)
+			say("medic", "That's Lotus. She grew up in this village. Nobody drives a truck into her village.", "b2b", _spot("stable"))
 		3:
 			_end_at = "west"
 			_check = _by(_spot("west"))
@@ -361,6 +361,25 @@ func _aimed() -> Node3D:
 	return best
 
 
+func _helper(d: Dictionary) -> Dictionary:
+	if step < 3 or step > 4 or game.me.riding:
+		return _only_name(d, "helps when the trucks come" if step < 3 else "")
+	var any: bool = game.hulls.any(func(h): return is_instance_valid(h) and h is Node3D and h.global_position.distance_to(game.me.global_position) < 90.0)
+	var at_it := animal_state == "clear"
+	d["ready"] = animal_state == "waiting" and _lotus_t <= 0.0 and any
+	d["meet"] = d["ready"]
+	d["busy"] = d["busy"] or at_it
+	d["now"] = "PUSHES!" if at_it else "is on her way" if d["busy"] else "has a shower: %d s" % ceili(_lotus_t) if _lotus_t > 0.0 else "look at a truck" if any else "waits for a truck"
+	d["wait"] = _lotus_t
+	d["of"] = LOTUS_REST
+	return d
+
+
+func _animal_arrives(_p: Vector3) -> void:
+	if is_instance_valid(_push):
+		see_job(_sent, _push.global_position, 5.6, "Lotus pushes it over" if _push.get("alive") == true else "Lotus clears the road")
+
+
 func f_hint() -> String:
 	if animal == null or animal_state != "waiting" or _aimed() == null:
 		return ""
@@ -375,7 +394,7 @@ func _animal_key() -> void:
 		return
 	_push = _aimed()
 	if _push == null:
-		game.hud.note("Look at a truck or a wreck, then press F")
+		game.hud.note("Look at a truck or a wreck, then press F" if step >= 3 else "Lotus helps when the trucks come")
 		return
 	if animal.global_position.distance_to(by().global_position) > 30.0 and not game.cam.is_position_in_frustum(animal.global_position):
 		animal.global_position = _by(by().global_position, Vector3(3.0, 0, 4.0))
@@ -420,10 +439,13 @@ func _lotus(dt: float, me: Vector3) -> void:
 			if _t_push > 1.2 and _push.get("alive") == true and _push.has_method("tip"):
 				var s := signf(_push.global_basis.x.dot(away))
 				_push.tip(s if s != 0.0 else 1.0, game.me.uid)
+				helped_by("Lotus tipped it over")
 				_t_push = maxf(_t_push, 1.2)
 			elif _t_push > 1.0:                # a wreck slides off the road
 				if not _shoving:
 					_shoving = true
+					if _push.get("alive") != true:          # (one that she's about to tip over counts when it falls)
+						helped_by("Lotus cleared the road")
 					tell_all("_shoved", [int(_push.get("uid")) if _push.get("uid") != null else 0, away.normalized() * 7.8, 3.0])
 				_push.global_position += away.normalized() * dt * 2.6
 				animal.global_position += away.normalized() * dt * 2.6

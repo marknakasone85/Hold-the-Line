@@ -764,8 +764,13 @@ func f_hint() -> String:
 	return "F: " + str({"wall": "break the wall", "truck": "turn it over", "tree": "shake the tree", "soldier": "send the gorillas"}[w["kind"]]) + (" (with a banana)" if troop.rest_t > 0.0 and troop.bananas > 0 else "")
 
 
-func f_line() -> String:
-	return troop.line() if troop and troop.friends else ""
+## Tumbo and his troop, and the names of all the others who came.
+func helper() -> Dictionary:
+	if not is_instance_valid(troop) or not troop.friends:
+		return {}
+	var d: Dictionary = troop.card()
+	d["more"] = _friends.map(func(f): return [f["node"], str(f["name"]).capitalize(), {"elephant": 3.2, "duchess": 2.9, "polar_bear": 2.0, "llama": 2.1}.get(f["kind"], 1.6)])
+	return d
 
 
 func goodbye() -> String:

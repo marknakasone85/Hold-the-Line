@@ -10,6 +10,7 @@ var _cabin: Node3D
 var _dog_t := 0.0
 var _dog_to: Node = null           # whom Bruno is helping
 var _dog_v := 0.0
+var _dog_for := 0                  # the same, as a number (for the others' computers)
 var _gens := [true, true]
 var _snow_slide: Node3D
 var _door_shut := true
@@ -19,6 +20,10 @@ var _legs := [false, false]
 var _way := PackedVector3Array()
 var _way_i := 0
 var _way_t := 0.0
+
+
+func shared() -> Array:
+	return ["_dog_for"]
 
 
 func shows() -> Array:
@@ -151,7 +156,6 @@ func _step(n: int) -> void:
 			_guards("road", ["e_rifle", "e_rocket", "e_storm"])
 			bomb_job("door", _spot("tunnel_door") + Vector3(0, 0.6, -1.4), "Tunnel door", "put a bomb pack on the tunnel door", "blow it open: hold E there", 3.2)
 			say("medic", "This is Bruno. If you go down, stay where you are. He'll find you.", "c1", animal.global_position if animal else Vector3.INF)
-			game.hud.tip("bruno", "Bruno runs to whoever is down, you too, and gets them back on their feet.", 9.0)
 			if _phase == 0:
 				_come(6, _wave_from("village"), _spot("hut"), ["e_storm", "e_rifle"])
 		4:
@@ -402,6 +406,21 @@ func _run_step(_dt: float, me: Vector3) -> void:
 
 # ---- Bruno
 ## He stays with you, and runs to whoever is down: first you, then the others. When he's there they get up, faster than any medic.
+func _helper(d: Dictionary) -> Dictionary:
+	if step < 3:
+		return _only_name(d, "")
+	var u: Node = game.by_uid(_dog_for) if _dog_for != 0 else null
+	d["busy"] = u != null
+	d["ready"] = false
+	d["now"] = "looks after you"
+	if u:
+		var who: String = "you" if u == game.me else u.call_sign
+		var there: bool = animal.global_position.distance_to(u.global_position) < 2.2
+		d["now"] = ("gets %s back up" if there else "runs to %s") % who
+		d["tell"] = d["now"]
+	return d
+
+
 func _bruno(dt: float, me: Vector3) -> void:
 	if animal == null or step < 3:
 		return
@@ -416,6 +435,11 @@ func _bruno(dt: float, me: Vector3) -> void:
 				if u.downed and u.alive:
 					_dog_to = u
 					break
+	_dog_for = int(_dog_to.uid) if _dog_to else 0
+	if _dog_to and animal.global_position.distance_to(_dog_to.global_position) < 5.0:          # (once: whoever isn't down himself sees how he does it)
+		for u in game.people():
+			if u != _dog_to and u.global_position.distance_to(_dog_to.global_position) < 40.0:
+				see_job(u, _dog_to.global_position, 3.6, "Bruno gets %s back up" % _dog_to.call_sign)
 	var yaw := yaw_of(lead)
 	var to: Vector3 = _dog_to.global_position if _dog_to else me + Vector3(sin(yaw), 0, cos(yaw)) * 2.2 + Vector3(1.0, 0, 0)
 	var here := animal.global_position
@@ -432,8 +456,7 @@ func _bruno(dt: float, me: Vector3) -> void:
 		if h >= G.REVIVE:
 			_dog_to.set_meta("help", 0.0)
 			_dog_to.get_up()
-			for u in game.people():
-				game.note_for(u.uid, "Bruno got %s back up" % ("you" if _dog_to == u else _dog_to.call_sign))
+			helped_by("Bruno got %s back up" % _dog_to.call_sign)
 			_dog_to = null
 	elif d > (1.4 if _dog_to else 2.6):
 		_way_t -= dt

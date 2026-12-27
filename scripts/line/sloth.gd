@@ -138,10 +138,12 @@ func hint() -> String:
 	return "F: send Flash to slap him" if w["kind"] == "soldier" else "F: Flash carries the bomb there"
 
 
-func line() -> String:
-	if job == "idle" and leaves <= 0 and nap > 0.0:
-		return "Flash is having a nap: %d s   (leaves hang on the trees)" % ceili(nap)
-	return "F: Flash %s   leaves %d" % [{"idle": "is ready", "wait": "is ready", "up": "is on the lookout", "proud": "is very pleased"}.get(job, "is on it"), leaves]
+## For the card (helper.gd).
+func card() -> Dictionary:
+	var asleep := job in ["idle", "wait"] and leaves <= 0 and nap > 0.0
+	return {"kind": "flash", "name": "Flash", "node": node, "high": 1.3, "card": true, "tag": false, "f": true, "ready": job in ["idle", "wait", "up"] and not asleep, "busy": false, "tell": "",
+		"now": "naps: %d s. A leaf wakes him" % ceili(nap) if asleep else {"idle": "is ready", "wait": "is ready", "up": "is on the lookout", "proud": "is very pleased"}.get(job, "is on it"),
+		"wait": nap if asleep else 0.0, "of": NAP, "did": "leaves: %d   (more on the trees)" % leaves, "meet": false}
 
 
 func order(what: Dictionary, by: Node = null) -> String:

@@ -95,6 +95,7 @@ func _step(n: int) -> void:
 			_houses("village", 2, _spot("village"), ["e_rifle", "e_storm", "e_sniper"])
 			put_animal("snow_monkey", "Momo", _by(_spot("spring")), 0.0)
 			say("medic", "There are monkeys in the hot spring. One of them has somebody's hat on.", "a1", _spot("spring"))
+			say("engineer", "That's Momo. The train wakes him up every morning. He says he's coming with us.", "a1b", _spot("spring"))
 		2:
 			_check = _by(_spot("station"))
 			title = "Turn the signal red"
@@ -118,7 +119,10 @@ func _step(n: int) -> void:
 			hint = "Inside, or over the roofs. Don't fall off."
 			_wagon = 0
 			_get_on()
-			game.hud.tip("train", "A locked door? Climb the ladder and go over the roof, or look at the door and press F: Momo gets the key.", 10.0)
+			for id in level.spots.get("locks", {}):
+				var p: Vector3 = level.spots["locks"][id]
+				game.uses.append({"id": id, "pos": p + Vector3(0, 1.1, 0), "r": 0.0, "text": "", "secs": 1.0, "mark": "Locked door", "job": "look at it and press F: Momo. Or go over the roof"})
+			game.hud.tip("train", "A locked door? Climb the ladder and go over the roof, or let Momo get the key.", 10.0)
 			say("sniper", "We're on a moving train. On top of a mountain. In the snow. I'm just saying it out loud.", "d1")
 		5:
 			_check = _spot("command")
@@ -275,9 +279,25 @@ func _aimed_door() -> String:
 	return ""
 
 
+func _helper(d: Dictionary) -> Dictionary:
+	if step < 4:
+		return _only_name(d, "comes along: he steals keys")
+	var locks: bool = game.uses.any(func(u): return str(u["id"]).begins_with("lock"))
+	if not locks and _door == "" and step > 4:
+		return _only_name(d, "")
+	d["ready"] = _door == "" and _momo_t <= 0.0 and locks
+	d["meet"] = locks
+	d["now"] = "steals the key..." if _door != "" else "counts his watches: %d s" % ceili(_momo_t) if _momo_t > 0.0 else "look at a locked door" if locks else "no locked door here"
+	d["wait"] = _momo_t
+	d["of"] = 4.5 if _door != "" else MOMO_REST
+	return d
+
+
 func f_hint() -> String:
 	if animal == null or animal_state != "waiting" or _aimed_door() == "":
 		return ""
+	if _door != "":
+		return "Momo is getting the key: %d s" % ceili(_momo_t)
 	return "F: Momo gets the key" if _momo_t <= 0.0 else "Momo is counting his watches: %d s" % ceili(_momo_t)
 
 
@@ -286,12 +306,13 @@ func _animal_key() -> void:
 		return
 	var d := _aimed_door()
 	if d == "":
-		game.hud.note("Look at a locked door, then press F")
+		game.hud.note("Look at a locked door, then press F" if step >= 4 else "Momo's job comes on the train: he steals keys")
 		return
 	if _momo_t > 0.0:
 		game.hud.note("Momo is counting his watches: %d s" % ceili(_momo_t))
 		return
 	_door = d
+	_sent = by()
 	_momo_t = 4.5
 	all_do("_momo_there", [false])
 	game.bank.play("break/glass", animal.global_position, -6.0, 1.4)
@@ -313,6 +334,7 @@ func _momo(dt: float, me: Vector3) -> void:
 		act("open_gate", [id])
 		game.bank.play("door/metal_open", me, 3.0)
 		game.hud.banner("Momo has the key!", "And a watch. And somebody's sandwich.")
+		helped_by("")
 	elif _door == "" and animal.visible and step >= 2 and animal.global_position.distance_to(me) > 9.0:
 		animal.global_position = (_by(me, Vector3(1.0, 0, 1.4)) if not _on else me + Vector3(0.7, 0.05, 1.0))
 
@@ -328,9 +350,6 @@ func _used(u: Dictionary) -> void:
 		"board_train":
 			game.uses.erase(u)
 			_begin(4)
-			for id in level.spots.get("locks", {}):
-				var p: Vector3 = level.spots["locks"][id]
-				game.uses.append({"id": id, "pos": p + Vector3(0, 1.1, 0), "r": 0.0, "text": "", "secs": 1.0, "mark": "Locked door", "job": "look at it, press F, or go over the roof"})
 		"map":
 			game.uses.erase(u)
 			_said["got_map"] = true

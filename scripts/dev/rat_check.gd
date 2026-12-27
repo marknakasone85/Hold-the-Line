@@ -45,6 +45,8 @@ func _walk(start: Array, strays: bool) -> void:
 	var me: Node = g.me
 	me.hp = me.max_hp
 	me.global_position = m._near(m._pt(start)) + Vector3(0, 0.2, 0)
+	for k in g.squad().size():          # (the others, too: else they run after you, right across the minefield)
+		g.squad()[k].global_position = me.global_position + Vector3(-1.2 - k * 0.7, 0.1, 0.8 * (k % 2))
 	m.animal.global_position = m._near(me.global_position + Vector3(1.5, 0, 0))
 	var mines: int = g.mines.list.size()
 	var t := 0.0
@@ -85,7 +87,7 @@ func _walk(start: Array, strays: bool) -> void:
 	var where: String = "from %s%s" % [str(start), ", walking off in between" if strays else ""]
 	ok("she starts by herself " + where, laid > 0.0 and laid < 8.0, "string after %.1f s" % laid)
 	ok("you get to the fence " + where, me.global_position.distance_to(m._spot("hole")) < 5.0 or m.step > 1, "in %.0f s" % t)
-	ok("nothing goes off", g.mines.list.size() == mines and me.hp >= me.max_hp, "nearest mine %.1f m" % low)
+	ok("nothing goes off", g.mines.list.size() == mines and me.hp >= me.max_hp, "nearest mine %.1f m, %d of %d mines left, health %d of %d" % [low, g.mines.list.size(), mines, me.hp, me.max_hp])
 	ok("never too near one", low > 1.2)
 	if strays:
 		ok("she comes back and starts a new string from there", m.thread.pts.size() >= 2, "%d pieces" % m.thread.pts.size())

@@ -23,6 +23,10 @@ var _hurry := 0.0
 var _off := 0.0                    # how long you've been walking away from it
 
 
+func shared() -> Array:
+	return ["_hurry", "_pull"]
+
+
 func shows() -> Array:
 	return ["_truck_waits", "_string"]
 
@@ -97,7 +101,6 @@ func _step(n: int) -> void:
 			_guards("west", ["e_rifle", "e_rifle", "e_sniper"])
 			_houses("post", 1, _spot("camp"), ["e_rifle", "e_sniper"])
 			say("engineer", "Her name's Peanut. She finds mines with her nose. She's found four hundred. I've found my lunch.", "a1", animal.global_position if animal else Vector3.INF)
-			game.hud.tip("mines", "Peanut pulls a bright green string behind her. Stay on the string and nothing happens to you. A red flag is a mine.", 11.0)
 		2:
 			_check = _spot("hole")
 			title = "Blow up the helicopters"
@@ -166,6 +169,7 @@ func _run(dt: float, me: Vector3) -> void:
 			var known: int = game.mines.list.filter(func(q): return q["known"]).size()
 			counter = "%d m to the fence, %d mines found" % [int(me.distance_to(aim)), known]
 			if me.distance_to(_spot("hole")) < 4.5:
+				helped_by("Peanut brought you past the mines", 0)
 				_begin(2)
 		2:
 			_boom_step(me)
@@ -257,8 +261,13 @@ func f_hint() -> String:
 	return "Go back to the green string!" if float(n[2]) > 5.0 and float(n[2]) < 60.0 else ""
 
 
-func f_line() -> String:
-	return "F: hurry up, Peanut!" if step == 1 else ""
+func _helper(d: Dictionary) -> Dictionary:
+	if step != 1:
+		return _only_name(d, "")
+	d["ready"] = _hurry <= 0.0
+	d["busy"] = _pull
+	d["now"] = "sniffs, and off she goes" if not _pull else "hurries. Good girl!" if _hurry > 0.0 else "waits for you: follow the string" if animal.global_position.distance_to(game.me.global_position) > 17.0 else "shows the way. Follow her!"
+	return d
 
 
 func _peanut(dt: float, me: Vector3) -> void:
@@ -311,6 +320,11 @@ func _peanut(dt: float, me: Vector3) -> void:
 	var n: int = game.mines.mark_near(here, 5.5)
 	if n > 0:
 		_found += n
+		helped_by("", n)
+		if step == 1 and _found == n:
+			for u in game.people():
+				if u.global_position.distance_to(here) < 45.0:
+					see_job(u, here, 3.4, "Peanut has found a mine: a red flag")
 		game.bank.play("reload/pistol", here, -6.0, 2.4)
 		if _found <= 3 or _found % 6 == 0:
 			game.calls.say(_who("engineer"), ["Peanut's got one. Good girl.", "Another one. Mind the flag.", "She's better at this than the army."][randi() % 3], 3, "peanut", 9.0, here)

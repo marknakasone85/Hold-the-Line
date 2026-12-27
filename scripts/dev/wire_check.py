@@ -55,6 +55,10 @@ TESTS["string"] = ["the rat's green string through the minefield", 45, HOST + " 
 TESTS["sloth"] = ["Flash shows you what he does, and both of you see it", 60, HOST + " --people=2 --line-level=7 --line-step=2 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["driver"] = ["the last bulldozer, and the driver behind you", 420, HOST + " --people=2 --line-level=7 --line-step=5 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --line-level=7 --line-step=7 --farewell", [JOIN + " --farewell"], [0]]
+# the animals (helper.gd): both are told what it's for, whoever sends it sees it at work, both hear what it has done
+ANIMALS = {"pip": ("Pip", 2, 2), "bruno": ("Bruno", 3, 3), "matilda": ("Matilda", 9, 3), "carmen": ("Carmen", 8, 2), "lotus": ("Lotus", 10, 3), "snowball": ("Snowball", 12, 2)}
+for k, (who, level, step) in ANIMALS.items():
+    TESTS[k] = ["%s with two of you" % who, 110, HOST + " --people=2 --line-level=%d --line-step=%d --farewell --difficulty=%s" % (level, step, "hard" if k == "bruno" else "easy"), [JOIN + " --farewell" + (" --wire-hurt=30" if k == "bruno" else "")], [0]]
 TESTS["crowdfive"] = ["all five seats taken: the fight for the square", 110, HOST + " --people=5 --line-step=4", [JOIN] * 4, [0, 0, 0, 0]]
 QUICK = [t for t in TESTS if t != "full" and not t.startswith(("level", "whole", "hunt", "crowd"))]
 bad = 0
@@ -280,12 +284,19 @@ def judge(name, h, f, fs):
         ok("both see him do it", n[0] >= 1 and n[0] == n[1], "%d and %d times" % tuple(n))
         t = [[float(v) for v in re.findall(r"LINE Flash's scene is over after ([\d.]+) s", x.text)] for x in (h, f)]
         ok("and then the game goes on for both", all(len(a) >= 1 and max(a) < 12.0 for a in t), str(t))
+    if name in ANIMALS:
+        who = ANIMALS[name][0]
+        ok("both are told what %s is for" % who, all(x.count("LINE meet %s:" % who) == 1 for x in (h, f)))
+        n = [x.count("LINE a scene with %s:" % who) for x in (h, f)]
+        ok("whoever sent %s sees it at work" % who, max(n) >= 1 and max(n) <= 2, "%d and %d times" % tuple(n))          # (not the other one: he's in the middle of something)
+        t = [re.findall(r"LINE helped: (.*)", x.text) for x in (h, f)]
+        ok("both hear what %s has done" % who, len(t[0]) >= 1 and abs(len(t[0]) - len(t[1])) <= 1, "%d and %d times: %s" % (len(t[0]), len(t[1]), t[1][:2]))
     if name == "driver":
         ok("on with the next step", h.has("STEP 6 ") and any(r["step"] == 6 for r in f.rows.values()))
     if name == "rescue":
         ok("the rescue ends by itself", not h.has("took too long") and not f.has("took too long"))
         ok("the level ends for both", h.has("MISSION DONE") and f.has("MISSION DONE") and h.has("WIRE the results") and f.has("WIRE the results"))
-    if name in ["flight", "wire", "guns", "flags", "force", "string", "sloth", "driver"] or name.startswith("late") and name != "late" and not "hunt" in name:
+    if name in ["flight", "wire", "guns", "flags", "force", "string", "sloth", "driver"] + list(ANIMALS) or name.startswith("late") and name != "late" and not "hunt" in name:
         compare(h, f)
         smooth(f)
         things(h, f)

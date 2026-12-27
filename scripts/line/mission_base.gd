@@ -28,6 +28,7 @@ const G := preload("res://scripts/line/guns.gd")
 const Animals := preload("res://scripts/battle/models_animal.gd")
 const Car := preload("res://scripts/line/car.gd")
 const Truck := preload("res://scripts/line/truck.gd")
+const Helper := preload("res://scripts/line/helper.gd")
 const HQ := "Home Plate"
 const ALIVE := 30                 # never more of them at once than this: the rest wait their turn just out of town
 
@@ -88,6 +89,12 @@ var animal_does := {}            # more for the animal's model: {"speed": 2.0, "
 var animal_always := {}          # the same, but while it walks too (a sloth hangs from its wire all the way)
 var _animal_flies := false
 var _animal_safe := 26.0          # this far from what it delivered to, it's clear
+var helped := 0                   # what it has done for you so far (found, kicked, got back up...): on its card and on the last page
+var _sent: Node = null            # who sent it
+var _shown_to := {}               # [uid, what] -> has seen it at work from close by (once a level)
+var _arrives := false             # nearly there: said already
+var _looked_at: Node = null       # looked_at_man(), a moment ago
+var _looked_t := -9.0
 var _auto_t := 0.0
 var _end_t := 0.0
 var _cars: Array = []             # what everybody rides in on
@@ -324,13 +331,102 @@ func film() -> bool:
 	return false
 
 
-## What F would do right now, in the middle of the screen ("" = nothing), and what's left of it, beside the grenades.
+## Is the camera somewhere else, for the level's own scene or for the animal's (helper.gd)? And do your keys rest?
+func watching() -> bool:
+	return film() or game.hud.helper.filming()
+
+
+func resting() -> bool:
+	return frozen() or game.hud.helper.filming()
+
+
+## What F would do right now, with what you're looking at, in the middle of the screen ("" = nothing).
 func f_hint() -> String:
 	return ""
 
 
-func f_line() -> String:
-	return ""
+## The animal that helps you, as it is just now, for its card, its name and F in the list of buttons (helper.gd). {} = none.
+##   card   false: only its name, its job comes later         f / ready   F does something in this part / it would do it at once
+##   now    what it's doing, in a few words                    busy        it's at work
+##   tell   a line under its name, over its head              wait, of    seconds of rest left, of how many
+##   did    what it has done for you so far                   meet        now is the moment to say what it's for
+## A level changes what's different there in _helper().
+func helper() -> Dictionary:
+	if not is_instance_valid(animal) or animal_kind == "" or animal_state == "none":
+		return {}
+	var w: Dictionary = Helper.WHO.get(animal_kind, {})
+	var body: Dictionary = Helper.Farewell.WHO.get(animal_kind, {})
+	var d := {"kind": animal_kind, "name": animal_name, "node": animal, "high": (body.get("head", Vector3.UP) as Vector3).y + 0.2 + 0.3 * float(body.get("size", 1.0)), "card": true, "tag": true,
+		"f": str(w.get("f", "")) != "", "ready": animal_state == "waiting", "busy": animal_state in ["going", "back"], "now": "ready", "tell": "", "wait": 0.0, "of": 0.0,
+		"did": str(w["did"]) % helped if helped > 0 and str(w.get("did", "")) != "" else "", "meet": true}
+	return _helper(d)
+
+
+func _helper(d: Dictionary) -> Dictionary:
+	return d
+
+
+## The animal is there, but its job comes later: only its name, and when.
+func _only_name(d: Dictionary, tell: String) -> Dictionary:
+	d.merge({"card": false, "meet": false, "ready": false, "tell": tell}, true)
+	return d
+
+
+## Whoever of them is nearest to where you're looking, near enough, and about as high up as you (generous: children don't aim like snipers).
+func looked_at_man(far := 60.0, wide := 0.4) -> Node:
+	if by() == game.me and game.clock - _looked_t < 0.12 and (_looked_at == null or is_instance_valid(_looked_at)):          # (the screen asks several times a frame)
+		return _looked_at
+	var eye: Vector3 = game.eyes_of(by())[0]
+	var ahead: Vector3 = game.eyes_of(by())[1]
+	var best: Node = null
+	var bk := wide
+	for u in game.foes():
+		if not is_man(u) or absf(u.global_position.y - by().global_position.y) > 3.0:
+			continue
+		var to: Vector3 = u.global_position + Vector3(0, 1.1, 0) - eye
+		var off := ahead.angle_to(to)
+		if to.length() < far and off < minf(bk, 0.10 + 5.0 / maxf(to.length(), 1.0)):
+			bk = off
+			best = u
+	if best and not game.clear_line(eye, best.global_position + Vector3(0, 1.3, 0)):          # behind a wall: you can't mean him
+		best = null
+	if by() == game.me:
+		_looked_t = game.clock
+		_looked_at = best
+	return best
+
+
+## It has done something for you: everybody hears about it, and it counts.
+func helped_by(text: String, n := 1) -> void:
+	helped += n
+	if text != "":
+		all_do("_helper_says", [text], false)
+
+
+static func _of_them(n: int) -> String:
+	return "one of them" if n == 1 else "%d of them" % n
+
+
+func _helper_says(text: String) -> void:
+	game.hud.helper.say(text.replace(game.me.call_sign, "you") if game.me else text)
+
+
+## The first time in a level somebody sees it at work from close by (helper.gd). Nobody can hurt him meanwhile.
+## `whom`: somebody it's about who stands a few steps away: then both are in the picture, from the side.
+func see_job(u: Node, at: Vector3, secs: float, words: String, what := "job", whom := Vector3.INF) -> void:
+	if not is_instance_valid(u) or not u.is_player or not u.active() or u.riding or _shown_to.has([u.uid, what]):
+		return
+	_shown_to[[u.uid, what]] = true
+	game.safe_until[u.uid] = game.clock + secs + 1.5
+	all_do("_job_film", [int(u.uid), at, secs, words, whom if whom != Vector3.INF else at], false)
+
+
+func _job_film(for_whom: int, at: Vector3, secs: float, words: String, whom: Vector3) -> void:
+	if game.me == null or for_whom != int(game.me.uid) or game.auto and not Settings.has_arg("farewell"):
+		return
+	var d := helper()
+	if not d.is_empty():
+		game.hud.helper.watch(d["node"], at, clampf(secs, 1.0, 8.0), words.substr(0, 60), whom)
 
 
 func _auto() -> Vector3:
@@ -1259,6 +1355,8 @@ func put_animal(kind: String, nm: String, p: Vector3, yaw := 0.0, bags := false)
 ## Off it goes along `way`, and back again. It always gets out: `charges` is only true once it's clear.
 func send_animal(way: PackedVector3Array, speed := 3.1, safe := 26.0) -> void:
 	animal_state = "going"
+	_sent = by()
+	_arrives = false
 	_animal_path = way
 	_animal_i = 0
 	_animal_speed = speed
@@ -1278,6 +1376,9 @@ func _walk_animal(dt: float) -> void:
 			if _animal_i >= _animal_path.size():
 				animal_state = "back"
 				_animal_i = maxi(0, _animal_path.size() - 2)
+				if not _arrives:             # (it was standing right beside it)
+					_arrives = true
+					_animal_arrives(_animal_path[-1])
 				_animal_there()
 			elif _animal_i < 1 or (animal_state == "back" and animal.global_position.distance_to(_animal_path[-1]) > _animal_safe):
 				animal_state = "clear"
@@ -1286,6 +1387,9 @@ func _walk_animal(dt: float) -> void:
 		else:
 			speed = _animal_speed
 			animal.global_position += d.normalized() * speed * dt
+			if animal_state == "going" and not _arrives and _animal_i == _animal_path.size() - 1 and d.length() < speed * 1.3:
+				_arrives = true
+				_animal_arrives(_animal_path[-1])
 			if _animal_flies:
 				animal.global_position.y = lerpf(animal.global_position.y, to.y, minf(1.0, dt * 1.2))
 			else:
@@ -1303,8 +1407,47 @@ func _show_animal(speed: float, dt: float) -> void:
 	Animals.animate(animal, st, dt)
 
 
+## A good second before it's there: the moment for the scene (see_job).
+func _animal_arrives(_p: Vector3) -> void:
+	pass
+
+
 func _animal_there() -> void:
 	pass
+
+
+## The bombs it leaves there, on every computer: you see what B is going to set off. `size`: 1 = two packs, 2 = a whole pile.
+var _bombs: Array = []
+
+func _bombs_lie(p: Vector3, toward: Vector3, size: float) -> void:
+	_bombs_gone()
+	var f := toward * Vector3(1, 0, 1)
+	f = f.normalized() if f.length() > 0.05 else Vector3(0, 0, -1)
+	var side := f.cross(Vector3.UP)
+	for i in (2 if size < 1.5 else 6):
+		var box := BoxMesh.new()
+		box.size = Vector3(0.40, 0.17, 0.28) * (1.0 if size < 1.5 else 1.3)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.28, 0.25, 0.17)
+		var n := _part(box, mat, Vector3.ZERO, Vector3(0, atan2(-f.x, -f.z) + 0.25 * sin(i * 2.3), 0))
+		game.add_child(n)
+		var row := i % 3 if size > 1.5 else i
+		n.global_position = p + f * 0.75 + side * (row - (1.0 if size > 1.5 else 0.5)) * box.size.x * 1.25 + Vector3(0, box.size.y * (0.5 + float(i / 3)), 0)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1, 0.15, 0.1)
+		l.omni_range = 1.8
+		l.light_energy = 1.8
+		l.position = Vector3(0, 0.2, 0)
+		n.add_child(l)
+		_bombs.append(n)
+	game.bank.play("hit/wood", p, 2.0, 0.8)
+
+
+func _bombs_gone() -> void:
+	for n in _bombs:
+		if is_instance_valid(n):
+			n.queue_free()
+	_bombs.clear()
 
 
 func _animal_clear() -> void:

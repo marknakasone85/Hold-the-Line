@@ -20,7 +20,7 @@ static var _made: Array = []
 static func build() -> Node3D:
 	if _made.is_empty():
 		_made = _make()
-	return Kit.spawn("kangaroo", _made[0], _made[1], _made[2], {"tall": 0.0, "lean": 0.0, "five": 1.0, "pm": 0.0, "hp": -1.0, "asked": false, "want": false, "hop_in": 4.0 + randf() * 8.0,
+	return Kit.spawn("kangaroo", _made[0], _made[1], _made[2], {"tall": 0.0, "lean": 0.0, "five": 1.0, "pm": 0.0, "hp": -1.0, "kk": -1.0, "kicks": false, "asked": false, "want": false, "hop_in": 4.0 + randf() * 8.0,
 		"legs": Kit.legs(_made[0], [["LegHL", "ShinHL", "FootHL", "ToeHL"], ["LegHR", "ShinHR", "FootHR", "ToeHR"]])})
 
 
@@ -253,6 +253,18 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 		jair = sin(PI * u)
 		jy = 0.17 * 4.0 * u * (1.0 - u)
 		jrise = cos(PI * u) * jair * 1.6
+	# ---- a kick (st.kick, once each time it becomes true): back on its tail, and both feet forward
+	var kicks := bool(st.get("kick", false))
+	if kicks and not bool(a["kicks"]):
+		a["kk"] = 0.0
+	a["kicks"] = kicks
+	var ki := 0.0
+	if float(a["kk"]) >= 0.0:
+		a["kk"] = float(a["kk"]) + dt / 0.85
+		var u: float = a["kk"]
+		ki = Kit.ss(0.10, 0.36, u) * (1.0 - Kit.ss(0.52, 1.0, u))
+		if u >= 1.0:
+			a["kk"] = -1.0
 	var lean := Kit.ease_to(a["lean"], (0.38 * Kit.ss(0.05, 0.5, sp) + 0.46 * Kit.ss(1.2, 4.0, sp) + 0.10 * Kit.ss(4.0, 8.0, sp)) * (1.0 - five), dt, 5.0)
 	a["lean"] = lean
 	var want := 1.0 if (alert or float(a["still"]) > 1.0) else 0.0
@@ -263,7 +275,7 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	var rock := (0.13 * sin(TAU * ph + 0.9) - 0.03) * hw * clampf(sp * 0.35, 0.3, 1.0)
 	# on five legs its behind goes up and forward over the tail while the hind legs swing
 	var hump := Kit.ss(0.0, 1.0, air) * w5
-	var pit := -lean + rock + 0.07 * up - 1.35 * w5 - 0.25 * hump
+	var pit := -lean + rock + 0.07 * up - 1.35 * w5 - 0.25 * hump + 0.62 * ki
 	ps.turn(0, pit, 0.0, -bend * 0.25 * mw, Vector3(0, y * hw - 0.050 * hw - 0.03 * lean + 0.045 * up + 0.003 * br - 0.200 * w5 + 0.120 * hump + jy - 0.085 * jdip, 0.04 * lean + 0.10 * w5))
 	ps.turn(r.id("Spine"), -0.05 * lean + 0.08 * push * hw - 0.06 * air * hw + 0.02 * up - 0.30 * w5 + 0.06 * push * w5 - 0.07 * jdip + 0.05 * jair, bend * 0.3 + float(a["ly"]) * 0.10 * tall, 0.0)
 	ps.turn(r.id("Chest"), 0.10 * lean + 0.06 * push * hw + 0.012 * br - 0.02 * w5, bend * 0.3 + float(a["ly"]) * 0.18 * tall, 0.0)
@@ -311,12 +323,12 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	var sw := 0.115 * rise * hw * clampf(sp * 0.4, 0.5, 1.0) + 0.045 * jrise
 	var fl2 := Kit.ss(0.3, 0.75, lean)
 	var st5 := air * w5                     # it pushes: stretched out behind, pressed on the ground
-	ps.turn(r.id("Tail1"), lean * 0.12 - rock + sw - 0.09 * up + 1.35 * w5 + 0.45 * hump - 0.05 * push * w5 + 0.06 * jdip - 0.10 * jair, -bend * 0.4)
+	ps.turn(r.id("Tail1"), lean * 0.12 - rock + sw - 0.09 * up + 1.35 * w5 + 0.45 * hump - 0.05 * push * w5 + 0.06 * jdip - 0.10 * jair - 0.62 * ki, -bend * 0.4)
 	ps.turn(r.id("Tail2"), 0.10 * fl2 + sw * 0.8 + 0.03 * up + 0.10 * st5 - 0.05 * push * w5 - 0.02 * jdip, -bend * 0.4 + 0.02 * sin(t * 0.8))
 	ps.turn(r.id("Tail3"), 0.10 * fl2 + sw * 0.8 + 0.02 * up + 0.02 * st5, -bend * 0.3)
 	ps.turn(r.id("Tail4"), 0.02 * fl2 + sw * 0.8 + 0.02 * up - 0.05 * st5, 0.04 * sin(t * 1.3 + sd) * (1.0 - mw))
 	ps.turn(r.id("Tail5"), -0.10 * fl2 + sw * 0.8 + 0.01 * up - 0.04 * st5, 0.10 * sin(t * 1.3 + sd - 0.6) * (1.0 - mw))
 	var legs: Array = a["legs"]
 	for k in 2:
-		var p := Vector3(0, fy * mw + jy * 0.94 + 0.035 * jair, fz * mw)
-		Kit.plant(ps, legs[k], p, fp * mw - 0.75 * jair, 0.0 if p.y < 0.005 else 0.8)
+		var p := Vector3(0, fy * mw + jy * 0.94 + 0.035 * jair + 0.62 * ki, fz * mw - 0.72 * ki)
+		Kit.plant(ps, legs[k], p, fp * mw - 0.75 * jair + 1.15 * ki, 0.0 if p.y < 0.005 else 0.8)

@@ -218,6 +218,10 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   bullets with a name over them, `hud.got`, "stays here for later"); bananas that ran out while the gorillas still helped (on purpose: the banana only saves them the rest; now said).
   **The lesson: whatever can be picked up, pressed or followed says its name and what to do when you're near, and says so when it doesn't work.** Tests: `flash_check.gd`
   (`--line-step=2` and `5`), `rat_check.gd`, `charge_check.gd` (every level with bomb packs), `rescue_show.gd`, `kids_show.gd`, `kin_show.gd`; `wire_check.sh string sloth driver rescue`.
+- **Every animal says what it's for** (`helper.gd`, 2026-12-27; the owner after 1.0.3: level 7 "was great and clear. The role of the animals could be more clear on some levels"):
+  a big card the first time it can do something, a small one over your guns (ready / at work / resting / what it has done), its name over it, its own words for F, a scene the
+  first time (`see_job`), a result (`helped_by`). A mission says what's different in `_helper(d)`; a new animal needs a row in `helper.gd WHO`. Test with the real F key:
+  `scripts/dev/helper_check.gd --line-level=N --line-step=S` (every level; `--looks=<folder>` for pictures, `--faces`: everybody's card).
 - Godot renames a second node of the same name (`Soft_fern` becomes `@Soft_fern@7`): never look for nodes by their name's beginning, give them a meta.
 - Something that has only just been made (a soldier) may not have arrived on a friend's computer when a message about him does: wait for him (`mission_jungle._slap_film`).
 - **A hole in a wall is only a way if somebody fits through** (`place_base._fits_through`; test `scripts/dev/holes_check.gd`): the fire team walked against a

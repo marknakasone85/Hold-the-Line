@@ -1095,9 +1095,12 @@ func on_my_reload(secs: float, empty: bool) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if me == null or auto or hud.menu_up and not e.is_action_pressed("menu"):
 		return
-	if mission.frozen() and not e.is_action_pressed("menu"):          # (only Space does something: on with it)
+	if mission.resting() and not e.is_action_pressed("menu"):          # (only Space does something: on with it)
 		if e.is_action_pressed("up"):
-			mission.skip_scene()
+			if hud.helper.filming():
+				hud.helper.skip()
+			else:
+				mission.skip_scene()
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = Settings.mouse_sensitivity / maxf(1.0, _zoom_now())
@@ -1222,11 +1225,11 @@ func _controls(dt: float) -> void:
 		break
 	c["yaw"] = _yaw + deg_to_rad(_kick.y)
 	c["pitch"] = clampf(_pitch + deg_to_rad(_kick.x), -1.5, 1.5)
-	if mission.frozen():                      # you're watching something: whatever you held down is let go
+	if mission.resting():                      # you're watching something: whatever you held down is let go
 		for k in ["jump", "sprint", "grenade", "reload"]:
 			c[k] = false
 		_no_jump = true
-	if not on or mission.frozen():
+	if not on or mission.resting():
 		c["move"] = Vector2.ZERO
 		c["fire"] = false
 		return
@@ -1609,7 +1612,7 @@ func _camera(dt: float) -> void:
 	if wire and wire.curtain:                 # waiting for a friend's computer
 		return
 	# the goodbye first: a level with a camera of its own mustn't be able to forget it (level 1 did, and stood still at the end)
-	if is_instance_valid(mission.farewell) and mission.farewell.camera(dt) or mission.camera(dt):
+	if is_instance_valid(mission.farewell) and mission.farewell.camera(dt) or mission.camera(dt) or hud.helper.camera(dt):
 		if view:
 			view.visible = false
 		return

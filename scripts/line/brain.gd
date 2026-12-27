@@ -43,6 +43,7 @@ var _peek_t := 0.0
 var _burst := 0.0
 var _rest := 0.0
 var _scared_until := -9.0
+var _scared_turn := 0.0
 var _puzzled_until := -9.0
 var _scared_of := Vector3.ZERO
 var _on_target := 0.0             # seconds this target has been in sight (aim gets better)
@@ -141,7 +142,10 @@ func _think() -> void:
 		tactic = "scared"
 		_leave_cover()
 		var off := _flat(me.global_position - _scared_of).normalized()
-		_go(me.global_position + off.rotated(Vector3.UP, _side * 0.5) * 13.0, true)
+		if (_path.is_empty() or _flat(_path[-1] - me.global_position).length() < 2.5) and _path_t > 0.0 and game.clock - _path_t > 0.3:          # no way out there (he stood still, green in the face): more to the side
+			_scared_turn = fmod(_scared_turn + 0.8, 2.4)
+			_path_t = -9.0
+		_go(me.global_position + off.rotated(Vector3.UP, _side * (0.5 + _scared_turn)) * 13.0, true)
 		return
 	_watch()
 	var c: Dictionary = me.ctl

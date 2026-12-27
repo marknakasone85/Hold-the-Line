@@ -389,8 +389,8 @@ func f_hint() -> String:
 	return flash.hint() if flash and step >= 2 and not game.me.riding else ""
 
 
-func f_line() -> String:
-	return flash.line() if flash and step >= 2 else ""
+func helper() -> Dictionary:
+	return flash.card() if flash and step >= 2 and not game.me.riding else {}
 
 
 func _used(u: Dictionary) -> void:

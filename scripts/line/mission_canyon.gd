@@ -109,6 +109,7 @@ func _step(n: int) -> void:
 			aim_name = "Duchess"
 			_guards("hangar_out", ["e_rifle", "e_storm", "e_mg"])
 			say("engineer", "That door is a metre thick. I packed for that. The camel packed for that.", "f1", _spot("camel"))
+			say("medic", "Her name's Duchess. She hasn't slept since the drones came. She'd do anything for some quiet.", "f1b", _spot("camel"))
 		7:
 			_check = _by(_spot("hangar_door"))
 			title = "Finish the hangar"
@@ -290,10 +291,36 @@ func _camel_step(me: Vector3) -> void:
 				say("engineer", "She's clear! Cover your ears!", "f3", _spot("hangar_door"), 0.9)
 
 
+func f_hint() -> String:
+	return "F: send Duchess with the big bomb" if step == 6 and animal_state == "waiting" and is_instance_valid(animal) and game.me.global_position.distance_to(animal.global_position) < 12.0 else ""
+
+
+func _helper(d: Dictionary) -> Dictionary:
+	if step < 6:
+		return _only_name(d, "has a big job later")
+	if step > 6:
+		return {}
+	var near: bool = game.me.global_position.distance_to(animal.global_position) < 12.0
+	d["f"] = animal_state == "waiting"
+	d["ready"] = animal_state == "waiting" and near
+	d["now"] = {"waiting": "send her with the bomb" if near else "waits for you", "going": "carries the big bomb", "back": "gets out of danger"}.get(animal_state, "is safe. Press B!")
+	return d
+
+
+func _animal_arrives(p: Vector3) -> void:
+	see_job(_sent, p, 4.4, "Duchess brings the big bomb to the door")
+
+
+func _animal_there() -> void:
+	all_do("_bombs_lie", [_animal_path[-1], _spot("hangar_door") - _animal_path[-1], 2.0])
+
+
 func _animal_key() -> void:
 	if step != 6 or animal == null or animal_state != "waiting" or by().global_position.distance_to(animal.global_position) > 12.0:
 		if step == 6 and animal_state == "waiting":
 			game.hud.note("Get closer to Duchess")
+		elif step < 6 and animal != null:
+			game.hud.note("Duchess has a big job later, at the hangar")
 		return
 	var way := PackedVector3Array(level.spots.get("camel_way", [_spot("camel"), _spot("hangar_door")]))
 	send_animal(way, 2.6, 24.0)
@@ -304,6 +331,7 @@ func _b_key() -> bool:
 	if not charges or not _door_shut or animal_state != "clear":
 		return false
 	charges = false
+	all_do("_bombs_gone")
 	_open_door(true)
 	_begin(7)
 	return true

@@ -156,7 +156,7 @@ func _start(me: Node) -> void:
 	await until(func(): return f.job == "idle", 12.0)
 	f.skip()
 	await wait(0.1)
-	ok("and then he has a nap", m.f_line().contains("nap"), m.f_line())
+	ok("and then he has a nap", str(m.helper()["now"]).contains("nap"), str(m.helper()["now"]))
 	await key("animal")
 	ok("F says so", f.job == "idle")
 	g.finds.add("leaf", me.global_position + Vector3(0, 1.6, 0))

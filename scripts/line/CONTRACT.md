@@ -72,7 +72,7 @@ there: it shows what the host says. Your own soldier moves, looks and shoots at 
   * `act("fell", ["tower"])` instead of `level.fell("tower")`: the place changes on every computer, also for whoever comes in later.
   * `all_do("_burnt", [3])` for a function of the mission that changes how something looks, its name in `shows()`. A third argument
     `false` = only to watch (a film, a cloud of dust): not repeated for whoever comes in later. `tell_all()` = only the others.
-  * `shared()`: variables the others need for `f_hint()`, `f_line()`, `film()` or `camera()` (also `"troop.bananas"`). `_phase` is
+  * `shared()`: variables the others need for `f_hint()`, `_helper()`, `film()` or `camera()` (also `"troop.bananas"`). `_phase` is
     always shared, and `_t` starts again with every phase.
   * `fire()`, `captive()`, `carrier()`, `offer_ride()`, `put_us()`, `send_down()` (rope or wire), `thing("heli0", node)` for a machine that
     `_set_up` makes: they look after the others by themselves. In `_set_up()` and `_ride()` nothing by chance: they run everywhere.

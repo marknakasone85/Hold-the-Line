@@ -17,8 +17,18 @@ var _idle_i := 0
 var _idle_t := 3.0
 
 
+const KICK_REST := 9.0
+const KICK_HITS := 0.30           # seconds from "now!" until her feet are there (models_animal_kangaroo.gd)
+
+var _kick_at: Node = null         # whom she's on her way to
+var _kick_t := -1.0               # since she began
+var _kick_path_t := 0.0
+var _rest_of := POUCH_REST
+var _auto_kick := 0.0                # (the test player)
+
+
 func shared() -> Array:
-	return ["_hop_t"]
+	return ["_hop_t", "_rest_of"]
 
 
 func shows() -> Array:
@@ -82,7 +92,7 @@ func _step(n: int) -> void:
 			put_animal("kangaroo", "Matilda", _by(_spot("pouch")), PI)
 			say("sniper", "From up there you see the whole maze. And you can drop things.", "b1", _spot("crane0"))
 			say("engineer", "This is Matilda. She has a pouch, and I have bomb packs. We've talked.", "b2", _spot("pouch"))
-			game.hud.tip("animal", "Look at something you want to blow up and press F. Matilda hops there with a bomb pack. Then press B.", 11.0)
+			say("engineer", "That quay used to be her meadow. She wants it back.", "b2b", _spot("pouch"))
 		3:
 			_check = _by(_spot("quay"))
 			title = "Take the quay"
@@ -238,6 +248,15 @@ func _send_wave(n: int) -> void:
 			say("sniper", "Both sides, and an armoured car between the boxes!", "w3", _from("maze"), 1.0)
 
 
+## Who's got something for you, so that nobody has to guess what a quokka wants.
+func paint_over(hud: Node, sz: Vector2) -> void:
+	if not is_instance_valid(quokkas) or game.me.ads > 0.5:
+		return
+	for q in quokkas.list:
+		if q["node"].visible and q["grenade"].visible and q["node"].global_position.distance_to(game.me.global_position) < 18.0:
+			hud.helper.name_over(sz, q["node"], 0.75, "Quokka", "a grenade for you: walk up to it", false)
+
+
 # ---- Matilda: look, F, and she's there before you've finished the sentence
 func _aimed() -> Vector3:
 	var eye: Vector3 = game.eyes_of(by())[0]
@@ -257,9 +276,111 @@ func _aimed() -> Vector3:
 
 
 func f_hint() -> String:
-	if animal == null or step < 2 or animal_state != "waiting" or _aimed() == Vector3.INF:
+	if animal == null or step < 2 or animal_state != "waiting" or game.me.riding:
 		return ""
-	return "F: Matilda hops there with a bomb pack" if _hop_t <= 0.0 else "Matilda is having a snack: %d s" % ceili(_hop_t)
+	var what := "hops there with a bomb pack" if _aimed() != Vector3.INF else "kicks him over" if looked_at_man(45.0, 0.3) else ""
+	if what == "":
+		return ""
+	return "F: Matilda " + what if _hop_t <= 0.0 else "Matilda is having a snack: %d s" % ceili(_hop_t)
+
+
+func _helper(d: Dictionary) -> Dictionary:
+	if step < 2:
+		return _only_name(d, "")
+	var kicks := animal_state == "clear"
+	d["ready"] = animal_state == "waiting" and _hop_t <= 0.0
+	d["busy"] = d["busy"] or kicks
+	d["now"] = "KICKS!" if kicks else "hops back" if animal_state == "back" else "is on her way" if d["busy"] else "is ready to hop" if d["ready"] else "has a snack: %d s" % ceili(_hop_t)
+	d["wait"] = _hop_t
+	d["of"] = _rest_of
+	return d
+
+
+func _animal_arrives(p: Vector3) -> void:
+	if _kick_t < 0.0 and not is_instance_valid(_kick_at):
+		see_job(_sent, p, 3.6, "Matilda puts a bomb pack there", "bomb")
+
+
+## The one she's after is hers: your squad leaves him alone.
+func hands_off(u: Node) -> bool:
+	return is_instance_valid(_kick_at) and u == _kick_at
+
+
+## F on a soldier: she's over there in three hops, back on her tail, and both feet in his chest. (Until 2026-12-27 she had nothing to do before
+## the fuel tanks, and F only complained.)
+func _go_and_kick(him: Node) -> void:
+	_sent_by = by()
+	if animal.global_position.distance_to(_sent_by.global_position) > 12.0:
+		animal.global_position = _by(_sent_by.global_position, Vector3(1.6, 0, 1.4))
+	var way: PackedVector3Array = level.path(animal.global_position, him.global_position)
+	if way.size() < 2 or way[-1].distance_to(him.global_position) > 2.6:
+		game.hud.note("Matilda can't get to him from here")
+		return
+	_kick_at = him
+	_kick_t = -1.0
+	_kick_path_t = 0.4
+	send_animal(way, 9.5, 0.0)
+	say("engineer", ["Boxing match, Matilda! Go on!", "Matilda! That one took your lunch!", "Three hops and a kick. Watch."][randi() % 3], "", animal.global_position)
+
+
+func _kicking(dt: float) -> void:
+	if _kick_t >= 0.0:                      # she's there
+		var before := _kick_t
+		_kick_t += dt
+		if is_instance_valid(_kick_at) and _kick_at.alive:
+			var d: Vector3 = _kick_at.global_position - animal.global_position
+			animal.rotation.y = lerp_angle(animal.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 16.0))
+			if _kick_at.brain:
+				_kick_at.brain.puzzled(0.3)
+			if before < KICK_HITS and _kick_t >= KICK_HITS:
+				d.y = 0.0
+				game.sound("hit/wood", animal.global_position, 12.0, 0.55)
+				game.shake(animal.global_position, 4.0)
+				_kick_at.fling(d.normalized() * 9.0 + Vector3(0, 5.5, 0), _sent_by.uid if is_instance_valid(_sent_by) else 0, "roo")
+				helped_by("Matilda kicked one over")
+				for u in game.foes():          # whoever saw that needs a moment
+					if u.brain and u.global_position.distance_to(animal.global_position) < 10.0:
+						u.brain.scare(animal.global_position, 2.0)
+		if _kick_t > 1.3:
+			_kick_t = -1.0
+			_kick_at = null
+			animal_does = {}
+			animal_state = "waiting"
+			charges = false
+			_rest_of = KICK_REST
+			_hop_t = KICK_REST
+		return
+	if _kick_at == null or animal_state != "going":
+		return
+	if not is_instance_valid(_kick_at) or not _kick_at.alive:          # somebody was quicker: the next one, or home
+		_kick_at = null
+		for u in game.foes():
+			if is_man(u) and u.global_position.distance_to(animal.global_position) < 14.0 and absf(u.global_position.y - animal.global_position.y) < 1.5:
+				_kick_at = u
+				_kick_path_t = 0.0
+				return
+		animal_state = "waiting"
+		_hop_t = 2.0
+		return
+	var far: float = _kick_at.global_position.distance_to(animal.global_position)
+	if far < 11.0:
+		see_job(_sent_by, _kick_at.global_position, 3.0, "Matilda: KICK!", "kick")
+	if far < 1.7:
+		_strike_now()
+		return
+	_kick_path_t -= dt
+	if _kick_path_t <= 0.0:                 # he doesn't stand still
+		_kick_path_t = 0.35
+		var way: PackedVector3Array = level.path(animal.global_position, _kick_at.global_position)
+		if way.size() > 1:
+			_animal_path = way
+			_animal_i = 1
+
+
+func _strike_now() -> void:
+	animal_state = "clear"
+	_kick_t = 0.0
+	animal_does = {"kick": true, "alert": true}
 
 
 func _animal_key() -> void:
@@ -270,8 +391,13 @@ func _animal_key() -> void:
 		return
 	var to := _aimed()
 	if to == Vector3.INF:
-		game.hud.note("Look at something with a gold mark that you want to blow up")
+		var him := looked_at_man(45.0, 0.3)
+		if him:
+			_go_and_kick(him)
+		else:
+			game.hud.note("Look at a soldier or at a gold mark, then press F")
 		return
+	_kick_at = null
 	_sent_by = by()
 	if animal.global_position.distance_to(_sent_by.global_position) > 12.0:
 		animal.global_position = _by(_sent_by.global_position, Vector3(1.6, 0, 1.4))
@@ -284,9 +410,19 @@ func _animal_key() -> void:
 
 
 func _animal_there() -> void:
+	if _kick_at != null:
+		if is_instance_valid(_kick_at) and _kick_at.alive and _kick_at.global_position.distance_to(animal.global_position) < 2.4:
+			_strike_now()
+		else:                               # not here any more: after him (_kicking)
+			animal_state = "going"
+			_animal_i = _animal_path.size() - 1
+			_kick_path_t = 0.0
+		return
 	game.shots.plant(_sent_by if is_instance_valid(_sent_by) and _sent_by.is_player else game.me, animal.global_position + Vector3(0, 0.05, 0), Vector3.UP)
 	game.hud.banner("Delivered!", "Matilda is on her way back. Then press B.")
+	_rest_of = POUCH_REST
 	_hop_t = POUCH_REST
+	helped_by("")
 
 
 func _animal_clear() -> void:
@@ -296,6 +432,8 @@ func _animal_clear() -> void:
 
 func _matilda(dt: float, me: Vector3) -> void:
 	_hop_t = maxf(0.0, _hop_t - dt)
+	if animal:
+		_kicking(dt)
 	if animal and animal_state == "waiting" and animal.global_position.distance_to(me) > 18.0 and not game.cam.is_position_in_frustum(animal.global_position + Vector3(0, 0.8, 0)):
 		animal.global_position = _by(me, Vector3(2.0, 0, 2.6))
 		_idle = Vector3.INF
@@ -343,6 +481,12 @@ func _hop_about(dt: float, me: Vector3) -> void:
 
 
 func _auto() -> Vector3:
+	if game.clock > _auto_kick and step in [2, 3, 5] and animal_state == "waiting" and _hop_t <= 0.0:
+		_auto_kick = game.clock + 1.0
+		var near: Array = game.foes().filter(func(u): return u.brain and u.global_position.distance_to(game.me.global_position) < 35.0 and absf(u.global_position.y - game.me.global_position.y) < 1.5)
+		if not near.is_empty():
+			_auto_kick = game.clock + 14.0
+			_go_and_kick(near[randi() % near.size()])
 	match step:
 		2:
 			for i in 2:

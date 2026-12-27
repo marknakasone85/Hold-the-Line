@@ -15,7 +15,12 @@ var _parked: Array = []           # ammo trucks: {id, node, pos, up}
 var _pip_t := 0.0
 var _pip_home := Vector3.ZERO
 var _pip_look := 0.0
+var _pip_n := {}                  # whom he has found this time
 var _slid := false
+
+
+func shared() -> Array:
+	return ["_pip_t"]
 
 
 func shows() -> Array:
@@ -108,7 +113,6 @@ func _step(n: int) -> void:
 			_guards("lower", ["e_rifle", "e_storm", "e_rifle", "e_sniper"])
 			say("engineer", "Pip's got a camera on. Press F and he'll tell us who's home.", "b1", animal.global_position)
 			game.hud.tip("roof", "The planks and low walls between the roofs are your road. The dots on the map show the way.", 9.0)
-			game.hud.tip("animal", "F sends Pip the pigeon: for a while you see every enemy near where you're going, through walls too.", 10.0)
 		3:
 			_check = _spot("square")
 			title = "Blow up the ammo trucks"
@@ -262,6 +266,20 @@ func _river_run(me: Vector3, n: int) -> void:
 
 
 # ---- Pip
+func f_hint() -> String:
+	return "F: send Pip to look for them" if step >= 2 and animal_state == "waiting" and _pip_t <= 0.0 and game.me.riding == null and game.hud.helper.ready_for < 9.0 and not game.foes().is_empty() else ""
+
+
+func _helper(d: Dictionary) -> Dictionary:
+	if step < 2 or game.me.riding:
+		return {}
+	d["ready"] = animal_state == "waiting" and _pip_t <= 0.0
+	d["now"] = "looks for them. Red marks!" if d["busy"] else "is ready to look for them" if d["ready"] else "rests his wings: %d s" % ceili(_pip_t)
+	d["wait"] = _pip_t
+	d["of"] = PIP_REST
+	return d
+
+
 func _animal_key() -> void:
 	if step < 2 or animal == null or by().riding:
 		return
@@ -280,7 +298,9 @@ func _animal_key() -> void:
 			var a := TAU * i / 5.0
 			way.append(c + Vector3(cos(a) * 14.0, 17.0, sin(a) * 14.0))
 		_pip_look = 0.0
+		_pip_n = {}
 		send_animal(way, 11.0, 6.0)
+		see_job(_sent, c, 6.0, "Pip looks for them: red marks!")
 		say("engineer", "Go on, Pip. Tell us who's home.", "", animal.global_position)
 
 
@@ -294,6 +314,9 @@ func _pip(dt: float, me: Vector3) -> void:
 			_pip_look = 0.6
 			var p := animal.global_position
 			var n: int = game.mark_enemies(Vector3(p.x, p.y - 12.0, p.z), PIP_SEES, 14.0)
+			for u in game.foes():
+				if game.is_marked(u):
+					_pip_n[u.uid] = true
 			if n > 0:
 				game.calls.say(_who("engineer"), "Pip sees %d of them. Look for the red marks." % n if n > 1 else "Pip sees one. Look for the red mark.", 3, "pip", 25.0)
 	elif animal_state == "waiting" or animal_state == "clear":
@@ -307,6 +330,10 @@ func _animal_clear() -> void:
 	charges = false
 	animal_state = "waiting"
 	_pip_t = PIP_REST
+	if not _pip_n.is_empty():
+		helped_by("Pip found %s: follow the red marks" % _of_them(_pip_n.size()), _pip_n.size())
+	else:
+		helped_by("Pip saw nobody there", 0)
 	animal.global_position = _near(lead.global_position, Vector3(1.4, 0, 1.0))
 
 

@@ -122,9 +122,12 @@ func _things() -> Array:
 
 
 func _open(from: Vector3, to: Vector3, _c: Dictionary) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
-	return h.is_empty() or (h["position"] as Vector3).distance_to(to) < 2.5
+	for up in [0.0, 0.6]:                        # his chest, or only his head over a wall
+		var q := PhysicsRayQueryParameters3D.create(from, to + Vector3(0, up, 0), 1)
+		var h := get_world_3d().direct_space_state.intersect_ray(q)
+		if h.is_empty() or (h["position"] as Vector3).distance_to(to) < 2.5:
+			return true
+	return false
 
 
 func _up_there(p: Vector3) -> Array:
@@ -181,12 +184,15 @@ func order(what: Dictionary, by: Node = null) -> String:
 
 
 ## What F can do right now, for the screen: the banana only saves them the rest.
-func line() -> String:
+## For the card (helper.gd).
+func card() -> Dictionary:
+	var now := "are ready"
 	if wild_t > 0.0:
-		return "F: the gorillas are going wild"
-	if rest_t > 0.0:
-		return "Gorillas resting: %d s" % ceili(rest_t) + ("   F: or give them a banana now (%d)" % bananas if bananas > 0 else "   (no bananas, no problem)")
-	return "F: the gorillas are ready   bananas %d" % bananas
+		now = "are going WILD!"
+	elif rest_t > 0.0:
+		now = "rest %d s. Banana? F!" % ceili(rest_t) if bananas > 0 else "rest: %d s" % ceili(rest_t)
+	return {"kind": "gorilla", "name": "Tumbo", "node": apes[0]["node"], "high": 2.1, "card": true, "tag": true, "f": true, "ready": wild_t <= 0.0 and rest_t <= 0.0, "busy": wild_t > 0.0,
+		"now": now, "tell": "", "wait": rest_t if wild_t <= 0.0 else 0.0, "of": REST, "did": "bananas: %d   (they work without, too)" % bananas, "meet": true}
 
 
 func go_wild(what: Dictionary) -> void:

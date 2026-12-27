@@ -33,8 +33,8 @@ Thirteen places, each with its own trick, its own weather, and its own animal wh
 </table>
 
 **The animals always come home.** Barnaby the donkey carries the charges, Peanut the rat finds the mines, Bruno the dog digs people out of the
-snow, Tumbo and his family take walls apart, Duchess the camel opens steel doors with her behind. They can't be hurt, they each get a medal, and
-afterwards they live in your team room.
+snow, Tumbo and his family take walls apart, Matilda the kangaroo kicks soldiers over, Carmen the llama spits. Each one shows you what it can do the
+first time it helps. They can't be hurt, they each get a medal, and afterwards they live in your team room.
 
 <img src="screenshots/hold/duchess.jpg" width="60%" alt="The fire team says goodbye to a camel with a medal"> *"She's chewing my sleeve."*
 

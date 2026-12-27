@@ -93,7 +93,6 @@ func _step(n: int) -> void:
 			aim_name = "Camp"
 			_guards("camp", ["e_rifle", "e_storm", "e_rifle", "e_armor"])
 			_houses("camp", 1, _spot("clearing"), ["e_rifle", "e_storm"])
-			game.hud.tip("troop", "F sends the gorillas at whatever you look at. Then they rest for 22 seconds. A banana gets them going at once, but it works without one, too.", 12.0)
 			say("engineer", "Soldiers with traps, right by their home. Tumbo doesn't look happy about it.", "c1", _spot("camp"))
 		4:
 			_check = _by(_spot("camp"))
@@ -379,10 +378,8 @@ func f_hint() -> String:
 	return "F: %s%s" % [{"wall": "break the wall", "truck": "turn it over", "tree": "shake the tree", "soldier": "send the gorillas"}[w["kind"]], tired]
 
 
-func f_line() -> String:
-	if troop == null or not troop.friends:
-		return ""
-	return troop.line()
+func helper() -> Dictionary:
+	return troop.card() if is_instance_valid(troop) and troop.friends and step >= 3 else {}
 
 
 # ---- 3: the camp

@@ -3,11 +3,14 @@ extends "res://scripts/line/mission_base.gd"
 ## (always somebody above you or below you); stop the crusher, hold the lift, blow up the explosives store and the great digger
 ## it feeds, and pull the Colonel out of his office. New here: height, the mine train, and Carmen the llama, who spits (F).
 
+const Llama := preload("res://scripts/battle/models_animal_llama.gd")
 const SPIT_REST := 25.0
+const SPIT_FROM := 4.2            # she stops this far from them: near enough to hit, far enough to see it fly
 
 var _train: Node3D
 var _spit_t := 0.0
 var _spits := 0.0                 # she's at it now
+var _wet := {}                    # who got some
 var _colonel: Node3D
 
 
@@ -91,7 +94,7 @@ func _step(n: int) -> void:
 			_houses("top", 2, _spot("station"), ["e_rifle", "e_storm", "e_sniper"])
 			put_animal("llama", "Carmen", _spot("llama"), PI)
 			say("medic", "That llama has been staring at me since we got here.", "a1", _spot("llama"))
-			game.hud.tip("animal", "F sends Carmen to the guards nearest to where you look. She spits. They hate it, and they forget all about you.", 11.0)
+			say("engineer", "That's Carmen. This was her hill, until the Colonel dug it away. She'd like a word with his guards.", "a1b", _spot("llama"))
 		2:
 			_check = _by(_spot("ramp"))
 			title = "Stop the crusher"
@@ -224,6 +227,29 @@ func _blast(p: Vector3, r: float, who: Node) -> void:
 
 
 # ---- Carmen
+func f_hint() -> String:
+	if animal == null or not animal_state in ["waiting", "clear"] or _spit_t > 0.0 or game.me.riding or looked_at_man() == null:
+		return ""
+	return "F: Carmen spits at them"
+
+
+func _helper(d: Dictionary) -> Dictionary:
+	if game.me.riding:
+		return {}
+	var at_it := animal_state == "clear"
+	d["ready"] = animal_state == "waiting" and _spit_t <= 0.0
+	d["busy"] = d["busy"] or at_it
+	d["now"] = "SPITS! Look at them run" if at_it else "walks over to them" if d["busy"] else "is ready to spit" if d["ready"] else "chews: %d s" % ceili(_spit_t)
+	d["wait"] = _spit_t
+	d["of"] = SPIT_REST
+	return d
+
+
+func _animal_arrives(p: Vector3) -> void:
+	var him := _nearest_man(p, 10.0)
+	see_job(_sent, p, 4.6, "Carmen spits, and they run", "job", him.global_position if him else Vector3.INF)
+
+
 func _animal_key() -> void:
 	if animal == null or not animal_state in ["waiting", "clear"]:
 		return
@@ -238,6 +264,9 @@ func _animal_key() -> void:
 		if u.brain and u.global_position.distance_to(look) < bd and absf(u.global_position.y - from.y) < 3.0:
 			bd = u.global_position.distance_to(look)
 			who = u.global_position
+	var him := looked_at_man()          # (the one the words on the screen are about)
+	if him:
+		who = him.global_position
 	if who == Vector3.INF or who.distance_to(from) > 60.0:
 		game.hud.note("Nobody near enough to spit at")
 		return
@@ -245,17 +274,82 @@ func _animal_key() -> void:
 	var way: PackedVector3Array = level.path(animal.global_position, who)
 	if way.size() < 2:
 		return
-	if way.size() > 2:
-		way = way.slice(0, way.size() - 1) if way[-2].distance_to(way[-1]) < 5.0 else way
+	while way.size() > 2 and way[-2].distance_to(who) < SPIT_FROM:
+		way.remove_at(way.size() - 1)
+	var last := way[-2].distance_to(way[-1])
+	var short := SPIT_FROM - way[-1].distance_to(who)
+	if short > 0.0:
+		way[-1] = way[-2].lerp(way[-1], clampf((last - short) / maxf(last, 0.01), 0.05, 1.0))
 	send_animal(way, 4.6, 0.0)
 	say("medic", "Go on, Carmen. Show them what you think of them.", "", animal.global_position)
 
 
 func _animal_there() -> void:
 	_spits = 7.0
+	_wet = {}
+	charges = false
 	animal_state = "clear"
 	animal_does = {"cross": true, "spit": true}
 	say("sniper", "She got him right in the visor. I've never been so proud.", "spit")
+
+
+func _nearest_man(p: Vector3, far: float) -> Node:
+	var best: Node = null
+	for u in game.foes():
+		if is_man(u) and u.global_position.distance_to(p) < far:
+			far = u.global_position.distance_to(p)
+			best = u
+	return best
+
+
+## What comes out of her, on every computer: the model says when, and this lets it fly. (It said so from the start, and nobody listened: until
+## 2026-12-27 she only jerked her head.)
+var _drops: Array = []             # {node, from, to, t, secs}
+static var _drop_mesh: SphereMesh
+
+func _show_animal(speed: float, dt: float) -> void:
+	super._show_animal(speed, dt)
+	if animal_kind == "llama" and Llama.spat(animal):
+		var from := Llama.mouth(animal)
+		var him := _nearest_man(animal.global_position, 12.0)
+		var to: Vector3 = him.global_position + Vector3(0, 1.62, 0) if him else from - animal.global_basis.z * 5.0 - Vector3(0, 1.4, 0)
+		if _drop_mesh == null:
+			_drop_mesh = SphereMesh.new()
+			_drop_mesh.radius = 0.055
+			_drop_mesh.height = 0.11
+			_drop_mesh.radial_segments = 10
+			_drop_mesh.rings = 5
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.62, 0.78, 0.25)
+			mat.roughness = 0.15
+			mat.emission_enabled = true
+			mat.emission = Color(0.30, 0.42, 0.08)
+			_drop_mesh.material = mat
+		for i in 9:
+			var n := MeshInstance3D.new()
+			n.mesh = _drop_mesh
+			n.scale = Vector3.ONE * (1.7 if i == 0 else randf_range(0.5, 1.1))
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			game.add_child(n)
+			n.global_position = from
+			var off := Vector3.ZERO if i == 0 else Vector3(randf_range(-0.35, 0.35), randf_range(-0.3, 0.3), randf_range(-0.35, 0.35))
+			_drops.append({"node": n, "from": from, "to": to + off, "t": 0.0, "secs": maxf(0.18, from.distance_to(to) / 13.0) * randf_range(1.0, 1.25), "big": i == 0})
+		game.bank.play("knife/swish", from, 4.0, 0.7)
+	for o in _drops.duplicate():
+		o["t"] += dt
+		var k: float = float(o["t"]) / float(o["secs"])
+		var n: Node3D = o["node"]
+		if k >= 1.0 or not is_instance_valid(n):
+			_drops.erase(o)
+			if is_instance_valid(n):
+				n.queue_free()
+			if o["big"]:
+				game.bank.play("step/mud", o["to"], 6.0, 1.3)
+				if game.fx and game.near_camera(o["to"], 60.0):
+					for i in 12:
+						game.fx._puff(o["to"], Vector3(randf_range(-1.6, 1.6), randf_range(0.0, 1.8), randf_range(-1.6, 1.6)), Color(0.62, 0.78, 0.25, 0.85), 0.05, 0.22, randf_range(0.3, 0.6), 0.2, 2.5, 0.0, 7.0)
+			continue
+		n.global_position = (o["from"] as Vector3).lerp(o["to"], k) + Vector3(0, 0.9 * k * (1.0 - k), 0)
 
 
 func _carmen(dt: float) -> void:
@@ -264,12 +358,22 @@ func _carmen(dt: float) -> void:
 		return
 	if _spits > 0.0:
 		_spits -= dt
+		var him := _nearest_man(animal.global_position, 16.0)
+		if him:
+			var d: Vector3 = him.global_position - animal.global_position
+			animal.rotation.y = lerp_angle(animal.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 7.0))
+		if _spits > 6.35:                  # not before the first one has landed: you have to see why they run
+			if him and him.brain:
+				him.brain.puzzled(0.3)
+			return
 		for u in game.foes():
 			if u.brain and u.global_position.distance_to(animal.global_position) < 14.0:
 				u.brain.scare(animal.global_position, 1.5)
+				_wet[u.uid] = true
 				game.mark_enemies(u.global_position, 1.0, 4.0)
 		if _spits <= 0.0:
 			_spit_t = SPIT_REST
+			helped_by("Carmen spat at %s" % _of_them(_wet.size()) if not _wet.is_empty() else "Nobody was there for Carmen to spit at", _wet.size())
 			animal_does = {}
 			animal_state = "waiting"
 			charges = false

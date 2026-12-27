@@ -44,7 +44,7 @@ at Dawn) is the example: the owner played it and said "level 1 was great".
 | 6 | canyon | 300 x 220 | on foot down a gorge | rooms cut into the cliffs on three floors | the drone hangar | **drones**, a **sandstorm**; a **camel** carries the big charge |
 | 7 | jungle | 260 x 240 | a river boat | stilt village, camp, tunnels under it | bulldozers and the fuel store | **traps and tunnels**, sound more than sight; a **sloth** as spy |
 | 8 | bigdig | 280 x 260 | a mine train | terraces down a giant pit, crusher, workshops | explosives store, the great digger | **height**: always shooting up or down; a **llama** distracts guards |
-| 9 | port | 280 x 220 | a boat to the pier | a maze of containers, cranes to climb | the ship's bridge: safe; fuel tanks | **climbing cranes**, containers that fall; a **kangaroo**, fast charges |
+| 9 | port | 280 x 220 | a boat to the pier | a maze of containers, cranes to climb | the ship's bridge: safe; fuel tanks | **climbing cranes**, containers that fall; a **kangaroo**: kicks soldiers over, fast charges |
 | 10 | bridge | 260 x 200 | a truck in the rain | hold both ends of a bridge, wave after wave | blow it up at the last moment | **holding for long**, the blueprint: you place sandbags and guns; an **elephant** clears wrecks |
 | 11 | train | 320 x 160 | skis or a snow sledge | village and station; then the train itself, wagon by wagon | stop it on the bridge | **fighting inside a moving train**; a **snow monkey** steals the keys |
 | 12 | lightsout | 240 x 240 | a submarine's hatch in the ice | cut the generators, then the lab in the dark | the lab; something gets loose | **night vision and thermal** (N); a **polar bear** |
@@ -104,6 +104,23 @@ saving their trees." So:
 - **At the bulldozers** he's there before you, waving. When the last one burns, the driver stands behind you, and Flash behind him (`_last_slap`).
 - **The keys** are in the Colonel's safe, with a tag: CAGES. Then `rescue.gd`: Mama with the flower, the baby with the leaf, Grandpa with the
   glasses (`models_animal_flash.gd` build("mama")...), one last guard, the red crosses on the trees, and all four on their own branch.
+
+## Every animal says what it's for (2026-12-27)
+
+The owner, after playing level 7: "it was great and clear. The role of the animals could be more clear on some levels." In level 7 you see what
+Flash does; elsewhere one line of text was on the screen for ten seconds, and that was all. So `helper.gd` does it the same way everywhere:
+
+- **A big card** the first time the animal can do something: its face, what it's for, what you do. Not before (Lotus: when the first truck comes).
+- **A small card** over your guns: ready, at work, resting (with a bar), and what it has done for you so far ("enemies found: 14").
+- **Its name over it**, with what it's doing; before its time comes, when that is ("has a big job later").
+- **F in the list of buttons** says what F does here ("send Carmen to spit"), and only glows when it would work. Bruno has no F.
+- **You see it at work once**, from close by, a few seconds (`see_job()`; Space: on with it; nobody can hurt you meanwhile).
+- **It says what it has done** (`helped_by()`): "Pip found 9 of them: follow the red marks". The last page counts it, too.
+- **Why it helps**: one line on the radio. Carmen's hill was dug away, the quay was Matilda's meadow, Lotus grew up in the village.
+
+A new animal needs a row in `helper.gd WHO`, and `_helper()` in its mission for what's different there. Two things came to light: Matilda had
+nothing to do until the fuel tanks (now she kicks soldiers over, all through the level), and Carmen's spit was never drawn.
+Test, with the real F key: `scripts/dev/helper_check.gd --line-level=N`.
 
 ## Goodbye to the animals (the owner's idea)
 

@@ -9,6 +9,7 @@ const BEAR_REST := 20.0
 
 var _roar_t := 0.0
 var _roaring := 0.0
+var _ran := {}                    # who ran away from him
 var _thing: Node3D
 var _dark := false
 
@@ -63,6 +64,7 @@ func _step(n: int) -> void:
 			put_animal("polar_bear", "Snowball", _by(_spot("den")), 0.0)
 			say("sniper", "Something big and white is following us.", "a1", _spot("den"))
 			say("medic", "It has a collar. It says... Snowball?", "a2")
+			say("engineer", "He ran away from that lab. He doesn't like the people in there. He likes us.", "a2b")
 		2:
 			_check = _by(_spot("fence"))
 			title = "Turn off the lights"
@@ -72,7 +74,6 @@ func _step(n: int) -> void:
 			var g: Array = level.spots.get("generators", [])
 			for i in g.size():
 				game.uses.append({"id": "gen%d" % i, "pos": (g[i] as Vector3) + Vector3(0, 0.8, 0), "r": 2.5, "text": "Hold E: switch it off", "secs": 2.0, "mark": "Generator", "job": "hold E there"})
-			game.hud.tip("animal", "F sends Snowball round the corner. Nobody stays where a polar bear stands up and roars.", 10.0)
 		3:
 			_check = _by(_spot("lab_door"))
 			title = "Into the lab"
@@ -234,11 +235,26 @@ func _going_home(_dt: float, me: Vector3) -> void:
 
 
 # ---- Snowball
+func _helper(d: Dictionary) -> Dictionary:
+	var hint_ := f_hint()
+	d["ready"] = hint_ != "" and _roar_t <= 0.0
+	d["meet"] = d["ready"]
+	d["busy"] = d["busy"] or _roaring > 0.0
+	d["now"] = "ROARS! Look at them run" if _roaring > 0.0 else "runs at them" if d["busy"] else "eats a fish: %d s" % ceili(_roar_t) if _roar_t > 0.0 else "is ready to roar" if d["ready"] else "nobody near to scare"
+	d["wait"] = _roar_t
+	d["of"] = BEAR_REST
+	return d
+
+
+func _animal_arrives(p: Vector3) -> void:
+	see_job(_sent, p, 4.6, "Snowball ROARS, and they run")
+
+
 func f_hint() -> String:
 	if animal == null or animal_state != "waiting" or _roaring > 0.0 or step < 1:
 		return ""
 	var near: bool = game.foes().any(func(u): return is_man(u) and u.global_position.distance_to(game.me.global_position) < 45.0)
-	return ("F: send Snowball round the corner" if _roar_t <= 0.0 else "Snowball is eating a fish: %d s" % ceili(_roar_t)) if near else ""
+	return ("F: Snowball roars at them, and they run" if _roar_t <= 0.0 else "Snowball is eating a fish: %d s" % ceili(_roar_t)) if near else ""
 
 
 func _animal_key() -> void:
@@ -283,6 +299,7 @@ func _bear(dt: float, me: Vector3) -> void:
 		for u in game.foes():
 			if u.brain and u.global_position.distance_to(animal.global_position) < 16.0:
 				u.brain.scare(animal.global_position, 4.0)
+				_ran[u.uid] = true
 	if _roaring > 0.0:
 		_roaring -= dt
 		if _roaring <= 0.0:
@@ -290,6 +307,8 @@ func _bear(dt: float, me: Vector3) -> void:
 			animal_state = "waiting"
 			charges = false
 			_roar_t = BEAR_REST
+			helped_by("Snowball chased %s away" % _of_them(_ran.size()) if not _ran.is_empty() else "They had gone already", _ran.size())
+			_ran = {}
 	elif animal_state == "waiting" and animal.global_position.distance_to(me) > 15.0 and not game.cam.is_position_in_frustum(animal.global_position + Vector3(0, 0.8, 0)):
 		animal.global_position = _by(me, Vector3(2.2, 0, 3.0))
 

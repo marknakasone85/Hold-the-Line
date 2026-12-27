@@ -314,7 +314,6 @@ func _donkey_step(me: Vector3) -> void:
 				game.hud.banner(title, hint)
 				counter = ""
 				say("engineer", "I'm trusting a donkey with my best explosives. Write that down.", "d2", animal.global_position)
-				game.hud.tip("animal", "Press F to send Barnaby. Nobody shoots a donkey.", 9.0)
 		2:
 			counter = "Barnaby is on his way" if animal_state == "going" else "Wait until he's clear"
 			if animal_state == "clear":
@@ -326,6 +325,28 @@ func _donkey_step(me: Vector3) -> void:
 				aim = at(80, 206)
 				say("engineer", "Barnaby's clear! Light it up!", "d3", at(80, 206), 0.9)
 				game.hud.tip("boom", "Press B to set off the charges.", 8.0)
+
+
+func f_hint() -> String:
+	return "F: send Barnaby up with the bombs" if step == 5 and _phase == 1 and animal_state == "waiting" else ""
+
+
+func _helper(d: Dictionary) -> Dictionary:
+	if step != 5:
+		return {}
+	d["f"] = _phase <= 1
+	d["ready"] = _phase == 1
+	d["meet"] = _phase == 1
+	d["now"] = "waits for you at the stables" if _phase == 0 else {"waiting": "send him with the bombs", "going": "carries the bombs up", "back": "gets out of danger"}.get(animal_state, "is safe. Press B!")
+	return d
+
+
+func _animal_arrives(p: Vector3) -> void:
+	see_job(_sent, p, 3.8, "Barnaby puts the bombs at the gate")
+
+
+func _animal_there() -> void:
+	all_do("_bombs_lie", [_animal_path[-1], at(80, 206) - _animal_path[-1], 1.0])
 
 
 func _animal_key() -> void:
@@ -345,6 +366,7 @@ func _b_key() -> bool:
 	if not charges or not _gate_shut or animal_state != "clear":
 		return false
 	charges = false
+	all_do("_bombs_gone")
 	_gate_open()
 	var g := at(80, 206) + Vector3(0, 0.6, 0)
 	game.shots.explode(g, 500.0, 8.0, by(), 1, true)

@@ -57,7 +57,7 @@ func setup(g: Node, h: CanvasLayer) -> void:
 func _process(dt: float) -> void:
 	var m: Node = game.mission
 	_k = move_toward(_k, 1.0 if Settings.line_keys and not hud.map.big and not game.orders.on else 0.0, dt * 7.0)
-	visible = _k > 0.0 and game.me != null and m != null and m.step > 0 and not m.done and not m.film()
+	visible = _k > 0.0 and game.me != null and m != null and m.step > 0 and not m.done and not m.watching()
 	if visible:
 		queue_redraw()
 
@@ -80,7 +80,7 @@ func _use_of(a: String) -> int:
 		"night":
 			return 1 if game.night.have else 0
 		"animal":
-			return 2 if str(m.animal_state) == "waiting" and m.animal and me.global_position.distance_to(m.animal.global_position) < 40.0 else 0
+			return hud.helper.key_state()
 		"grenade":
 			return 1 if me.grenades > 0 else 0
 		"use":
@@ -119,7 +119,7 @@ func here() -> Array:
 					if not game.pixel:
 						continue
 				"animal":
-					if m.animal == null and m.get("troop") == null and m.get("flash") == null:
+					if m.animal == null and m.get("troop") == null and m.get("flash") == null or m.animal and hud.helper.no_key(str(m.animal_kind)):
 						continue
 		elif out.is_empty() or (out[-1] as Array).is_empty():
 			continue
@@ -166,8 +166,11 @@ func paint(on: Control, at: Vector2, rh: float, a0: float, live: bool, list := r
 		on.draw_string(f, Vector2(x + 12 + (cw - ww) * 0.5, y + rh * 0.5 + fs * 0.33), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Color(0.06, 0.05, 0.03) if down else INK, a))
 		var ds := mini(17, int(rh * 0.76))
 		var p := Vector2(x + cw + (20 if live else 24), y + rh * 0.5 + ds * 0.33)
-		on.draw_string_outline(f, p, str(r[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, ds, 3, Color(0, 0, 0, 0.6 * a))
-		on.draw_string(f, p, str(r[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, ds, Color(GOLD if state == 2 else INK, a))
+		var does := str(r[3])
+		if live and str(acts[0]) == "animal":          # by its name, and what for
+			does = hud.helper.key_word(does)
+		on.draw_string_outline(f, p, does, HORIZONTAL_ALIGNMENT_LEFT, -1, ds, 3, Color(0, 0, 0, 0.6 * a))
+		on.draw_string(f, p, does, HORIZONTAL_ALIGNMENT_LEFT, -1, ds, Color(GOLD if state == 2 else INK, a))
 		y += rh
 
 
