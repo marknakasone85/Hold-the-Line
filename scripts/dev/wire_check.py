@@ -6,7 +6,7 @@ They have their own profiles and their own ports: nobody who plays for real on t
 WIRE_APP="/path/Jacobs War Front.app" tests a built app instead of the project (do it before every release: only a built app closes on
 some mistakes that the editor just writes down). Its log comes in big pieces, so take tests that don't watch it: stop lobby does.
 """
-import os, re, subprocess, sys, tempfile, time
+import json, os, re, subprocess, sys, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.environ.get("WIRE_OUT") or tempfile.mkdtemp(prefix="wire_check_")
@@ -32,6 +32,7 @@ TESTS = {
     "real": ["at real speed, each with its own clock", 75, HOST + " --people=2 --line-step=3", [JOIN], [0]],
     "flight": ["a ride on a helicopter, a landing, and off", 110, HOST + " --people=2 --line-level=2", [JOIN], [0]],
     "wire": ["down the wire, and two ammo trucks", 150, HOST + " --people=2 --line-level=2 --line-step=2 --wire-idle", [JOIN], [0]],
+    "drill": ["the friend has the reload drill from the team room", 90, HOST + " --people=2 --line-step=4", [JOIN], [0]],
     "guns": ["the friend shoots a helicopter down with the fixed gun", 100, HOST + " --people=2 --line-level=4 --line-step=3 --wire-idle", [JOIN + " --wire-gun"], [0]],
     "flags": ["capture the flag together", 200, HOST + " --people=2 --line-level=1 --line-mode=flags", [JOIN], [0]],
     "wholeflags": ["capture the flag, to the end", 1800, HOST + " --people=2 --line-level=2 --line-mode=flags", [JOIN], [0]],
@@ -215,6 +216,9 @@ def run(name, port):
         except OSError:
             pass
     procs = []
+    if name == "drill":                    # what this friend has bought (the save file of the test player on this Mac)
+        with open(os.path.expanduser("~/Library/Application Support/Godot/app_userdata/Jacob's War Front/line_wire_drill1.json"), "w") as o:
+            json.dump({"line_gear": {"drill": 2}, "line_cash": 0}, o)
 
     def start(i, flags):
         extra = [] if "--difficulty" in flags else ["--difficulty=easy"]
@@ -258,7 +262,7 @@ def judge(name, h, f, fs):
     ok("gets in", f.has("WIRE in: I'm the") and f.has("WIRE friend, level"))
     if name in ["beach", "full"]:
         ok("finds the game by itself, one press", f.has("NET found a game") and h.has("NET registered"))
-    if name in ["beach", "three", "does", "rough", "down", "real", "full"]:
+    if name in ["beach", "three", "does", "rough", "down", "real", "full", "drill"]:
         compare(h, f)
         smooth(f)
     if name.startswith(("crowdlevel", "crowdfive")):
@@ -328,6 +332,14 @@ def judge(name, h, f, fs):
         ok("both have landed", h.has("STEP 2 ") and any(r["step"] == 2 for r in f.rows.values()))
     if name == "wire":
         ok("the friend slid down and blew up the trucks", h.has("STEP 4 ") and any(r["step"] == 4 for r in f.rows.values()))
+    if name == "drill":
+        mine = [(float(a), float(b)) for a, b in re.findall(r"LINE I reload the \w+ in ([\d.]+) s, full time ([\d.]+) s", f.text)]
+        ok("the friend reloads faster", bool(mine) and all(abs(a / b - 0.7) < 0.02 for a, b in mine), "%d times: %s" % (len(mine), mine[:3]))
+        them = [(float(a), float(b)) for a, b in re.findall(r"LINE I reload the \w+ in ([\d.]+) s, full time ([\d.]+) s", h.text)]
+        ok("the host, who hasn't bought it, doesn't", bool(them) and all(a == b for a, b in them), "%d times: %s" % (len(them), them[:3]))
+        knows = re.search(r"has bought (\{.*?\}), the first gun reloads in ([\d.]+) s", h.text)
+        ok("the host knows about it", bool(knows) and "\"drill\": 2" in knows[1], knows[0][:150] if knows else "")
+        ok("the friend's shots count", (f.last() or {"hits": 0})["hits"] > 3, "%d hits" % (f.last() or {"hits": 0})["hits"])
     if name == "guns":
         ok("the friend was at the gun", any(r["more"].get("guns", "[]") != "[]" for r in h.rows.values()))
         ok("and hit something with it", (f.last() or {"hits": 0})["hits"] > 0, "%d hits" % (f.last() or {"hits": 0})["hits"])

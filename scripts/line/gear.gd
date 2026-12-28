@@ -13,8 +13,10 @@ const ITEMS := [
 	{"id": "plates", "name": "Better plates", "cost": [300, 450], "text": ["Your armour takes a third more.", "And another third."]},
 	{"id": "pockets", "name": "Bigger pockets", "cost": [150, 300], "text": ["Two more magazines and a grenade.", "Two more again, and a bomb pack for everybody."]},
 	{"id": "firstaid", "name": "First aid course", "cost": [300], "text": ["You get people back on their feet in half the time, and catch your breath sooner."]},
+	{"id": "drill", "name": "Reload drill", "cost": [300, 450], "text": ["Practice, practice, practice: reloading takes 15% less time, with every gun.", "30% less time. The rifle takes 1.6 seconds instead of 2.3."]},
 	{"id": "boots", "name": "Good boots", "cost": [300], "text": ["You walk and run a tenth faster."]},
 ]
+const DRILL := [1.0, 0.85, 0.70]          # what's left of a reload (the owner, 2026-12-28: "some upgrade ... that give you training to reload faster"). Not less: then nobody would need the pistol
 
 
 static func earned(stats: Dictionary, difficulty: String) -> Array:
@@ -133,11 +135,13 @@ static func checked(l: Dictionary) -> Dictionary:
 
 
 ## Everything you own goes onto your soldier when a level starts. (`l`: a friend's soldier, and what the friend owns.)
+## Every computer times its own reloads, so a friend with the drill can play with a host who has an older version.
 static func put_on(me: Node, l := {}) -> void:
 	var boots: int = tier("boots") if l.is_empty() else int(l["boots"])
 	me.max_armor *= 1.0 + 0.34 * (tier("plates") if l.is_empty() else int(l["plates"]))
 	me.armor = me.max_armor
 	var p: int = tier("pockets") if l.is_empty() else int(l["pockets"])
+	var quick: float = DRILL[clampi(tier("drill") if l.is_empty() else int(l.get("drill", 0)), 0, DRILL.size() - 1)]
 	if p > 0 or boots > 0:
 		me.kit = me.kit.duplicate(true)
 	if p > 0:
@@ -146,10 +150,13 @@ static func put_on(me: Node, l := {}) -> void:
 		if p > 1:
 			me.kit["satchels"] = int(me.kit.get("satchels", 0)) + 1
 			me.satchels = int(me.kit["satchels"])
+	if p > 0 or quick < 1.0:
 		for s in me.guns:
 			if int(s["g"]["mag"]) < 900:
-				s["g"] = (s["g"] as Dictionary).duplicate(true)
-				s["g"]["spare"] = int(s["g"]["spare"]) + 2 * p
-				s["spare"] = int(s["g"]["mag"]) * int(s["g"]["spare"])
+				s["g"] = (s["g"] as Dictionary).duplicate(true)          # (a copy: the row in guns.gd is everybody's)
+				s["g"]["reload"] = float(s["g"]["reload"]) * quick
+				if p > 0:
+					s["g"]["spare"] = int(s["g"]["spare"]) + 2 * p
+					s["spare"] = int(s["g"]["mag"]) * int(s["g"]["spare"])
 	if boots > 0:
 		me.kit["speed"] = float(me.kit["speed"]) * 1.1

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Everything the team room sells besides parts for guns: does it do what it says, from the first moment of a level, after starting again, and after a green box?
 ##   godot --headless --fixed-fps 60 --path . -s res://scripts/dev/gear_check.gd -- --line-hands --profile=test_gear --kit=rifleman --no-fx
-## Starts the level twice: with nothing, and with everything.  (Parts and pistols: parts_check.gd. Buying: shop_clicks.gd.)
+## Starts the level three times: with nothing, with the first step of the reload drill, and with everything.  (Parts and pistols: parts_check.gd. Buying:
+## shop_clicks.gd.)  --kit=heavy, sniper, engineer, medic: the reload drill with their guns, too.
 
 var bad := 0
 var n := 0
@@ -50,6 +51,9 @@ func _run() -> void:
 	pr.data["line_gear"] = {}
 	pr.data.erase("line_arms")
 	var a: Dictionary = await _level(st)
+	ok("the reload drill can be bought", Gear.buy("drill") and Gear.tier("drill") == 1)
+	var c: Dictionary = await _level(st)
+	pr.data["line_gear"] = {}
 	for it in Gear.ITEMS:
 		for q in (it["cost"] as Array).size():
 			ok("buy %s, step %d" % [it["id"], q + 1], Gear.buy(it["id"]))
@@ -63,6 +67,13 @@ func _run() -> void:
 	ok("sensor: nothing without it, 34 m with it", a["range"] == 0.0 and b["range"] == 34.0, "%s and %s" % [a["range"], b["range"]])
 	ok("drone: only with Pixel", not a["drone"] and b["drone"])
 	ok("first aid: helping takes half the time", absf(b["help"] / a["help"] - 0.5) < 0.07, "%.1f s and %.1f s" % [a["help"], b["help"]])
+	for q in [["one step", c, 0.85], ["two steps", b, 0.70]]:
+		for id in a["reload"]:
+			var was: Array = a["reload"][id]
+			var now: Array = q[1]["reload"].get(id, [99.0, 99.0])
+			ok("reload drill, %s: %s" % [q[0], id], absf(now[0] / was[0] - q[2]) < 0.03, "%.2f s and %.2f s" % [was[0], now[0]])
+			ok("reload drill, %s: the sound of the %s isn't longer than that" % [q[0], id], now[1] <= maxf(now[0] + 0.12, was[1] * q[2] + 0.1), "%.2f s (before: %.2f s)" % [now[1], was[1]])
+	ok("nobody else reloads faster", b["others"] == a["others"] and (load("res://scripts/line/guns.gd") as GDScript).GUNS["rifle"]["reload"] == 2.3, str(b["others"]))
 	for x in [["nothing", a], ["everything", b]]:
 		ok("with %s: the same again after starting again" % x[0], x[1]["again"] == x[1]["had"], "%s and %s" % [x[1]["had"], x[1]["again"]])
 	print("GEAR: %d checks, %d failed" % [n, bad])
@@ -70,7 +81,7 @@ func _run() -> void:
 
 
 func _has(me: Node) -> Array:
-	return [roundi(me.armor), roundi(me.max_armor), me.grenades, me.satchels, me.guns.map(func(s): return [s["id"], int(s["g"]["mag"]), int(s["spare"])])]
+	return [roundi(me.armor), roundi(me.max_armor), me.grenades, me.satchels, me.guns.map(func(s): return [s["id"], int(s["g"]["mag"]), int(s["spare"]), snappedf(float(s["g"]["reload"]), 0.01)])]
 
 
 func _level(st: Node) -> Dictionary:
@@ -103,6 +114,34 @@ func _level(st: Node) -> Dictionary:
 	await tap("line_drone")
 	await wait(0.4)
 	o["drone"] = g.pixel._up > 0.0
+	# every gun you carry, with its own key and then R: how long until it's loaded, and how long you hear it
+	o["reload"] = {}
+	o["others"] = g.squad().map(func(u): return snappedf(float(u.guns[0]["g"]["reload"]), 0.01))
+	for k in ["weapon1", "weapon2", "weapon3"]:
+		await tap(k)
+		await wait(0.7)
+		var gun: Dictionary = me.gun()
+		if o["reload"].has(gun["id"]):
+			continue
+		gun["ammo"] = int(gun["g"]["mag"]) - 1
+		gun["spare"] = maxi(int(gun["spare"]), 5)
+		if int(gun["ammo"]) > 0:
+			await tap("reload")
+		else:
+			await physics_frame                      # (one shot only: it does it by itself)
+		var r := 0
+		while float(gun["reload"]) <= 0.0 and r < 30:
+			await physics_frame
+			r += 1
+		var heard: AudioStreamPlayer = g.bank._flat[(g.bank._flat_next + g.bank._flat.size() - 1) % g.bank._flat.size()]
+		var sound: float = heard.stream.get_length() / heard.pitch_scale if heard.stream else 0.0
+		r = 7 if int(gun["g"]["mag"]) > 1 else 1             # (as long as the key was down)
+		while float(gun["reload"]) > 0.0 and r < 60 * 9:
+			await physics_frame
+			r += 1
+		o["reload"][gun["id"]] = [r / 60.0, sound]
+		await wait(0.1)
+	await tap("weapon2")
 	# helping somebody up
 	var s: Node = g.squad()[0]
 	s.brain.recall() if s.brain else null

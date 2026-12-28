@@ -430,6 +430,8 @@ func _hello(pid: int, d: Dictionary) -> void:
 	_dress(u)
 	Arms.put_on(u, Arms.checked(arms if arms is Dictionary else {}))
 	Gear.put_on(u, f.gear)
+	if Settings.has_arg("probe"):
+		print("WIRE %s has bought %s, the first gun reloads in %.2f s" % [u.call_sign, f.gear, float(u.guns[0]["g"]["reload"])])
 	u.hp = u.max_hp if not u.downed else u.hp
 	Net.patience(pid, false)
 	_scan()

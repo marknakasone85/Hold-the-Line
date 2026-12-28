@@ -74,7 +74,7 @@ and none of them is really bad: somebody woke them up. Every one has a trick, an
 - **Play together** on the same Wi-Fi, up to five of you: every level, every battle, every monster. One of you hosts, the others press the green button.
   No code, no accounts, no internet. Come late, leave early, come back: it goes on.
 - **The team room:** coins for everything you do well. Scopes, suppressors, four pistols, a 40 mm launcher under your rifle, a heartbeat sensor,
-  and Pixel, the drone guy.
+  a reload drill, and Pixel, the drone guy.
 - **Things break.** Guard towers fall after two grenades, walls crack and open. Bullets only leave holes.
 
   <img src="screenshots/hold/tower-falls.jpg" width="60%" alt="A wooden watchtower falling apart in a cloud of dust">

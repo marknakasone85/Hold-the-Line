@@ -1,6 +1,6 @@
 extends SceneTree
 ## The team room with the real mouse: every button that isn't grey must do something when it's clicked, whichever way you came in.
-##   godot --headless --path . -s res://scripts/dev/shop_clicks.gd -- --profile=test_shop [--from-level] [--size=1600x900]
+##   godot --headless --path . -s res://scripts/dev/shop_clicks.gd -- --profile=test_shop [--from-level] [--size=1600x900] [--coins=5000]
 ## --play-first: really to the end of a level or a hunt, and then with "Spend your coins" (--evening: from the start screen on, as a person would).
 ## (team_show.gd calls the buttons directly: it would never notice that a click doesn't arrive.)
 
@@ -63,6 +63,8 @@ func _run() -> void:
 	if st.has_arg("size"):
 		var s: PackedStringArray = st.arg("size").split("x")
 		root.size = Vector2i(int(s[0]), int(s[1]))
+	if st.has_arg("coins"):                    # (without: a new player, who can't pay for anything and must be told so)
+		pr.data["line_cash"] = int(st.arg("coins"))
 	if st.has_arg("play-first"):
 		await _after_a_level(st, pr, Gear)
 		return
@@ -173,8 +175,8 @@ func _after_a_level(st: Node, pr: Node, Gear: GDScript) -> void:
 
 
 func _buy(room: Node, pr: Node, Gear: GDScript) -> void:
-	var state := func() -> String: return str(pr.data["line_gear"]) + str(pr.data["line_arms"]) + str(room._gun)
-	for q in [["gear", ["Buy_sensor", "Buy_pockets", "Buy_drone", "Buy_plates"]], ["arms", ["Gun_rifle", "Part_suppressor", "Part_x3", "Part_laser", "Gun_mg", "Gun_side", "Side_p45", "Side_wheel"]]]:
+	var state := func() -> String: return str(pr.data["line_gear"]) + str(pr.data.get("line_arms", {})) + str(room._gun)
+	for q in [["gear", ["Buy_drill", "Buy_drill", "Buy_pockets", "Buy_sensor", "Buy_drone", "Buy_plates", "Buy_boots"]], ["arms", ["Gun_rifle", "Part_suppressor", "Part_x3", "Part_laser", "Gun_mg", "Gun_side", "Side_p45", "Side_wheel"]]]:
 		await click(room.find_child("Tab_" + q[0], true, false))
 		await frames(6)
 		ok("the page %s opens" % q[0], room._page == q[0], room._page)

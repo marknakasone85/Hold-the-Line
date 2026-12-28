@@ -218,6 +218,9 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   bullets with a name over them, `hud.got`, "stays here for later"); bananas that ran out while the gorillas still helped (on purpose: the banana only saves them the rest; now said).
   **The lesson: whatever can be picked up, pressed or followed says its name and what to do when you're near, and says so when it doesn't work.** Tests: `flash_check.gd`
   (`--line-step=2` and `5`), `rat_check.gd`, `charge_check.gd` (every level with bomb packs), `rescue_show.gd`, `kids_show.gd`, `kin_show.gd`; `wire_check.sh string sloth driver rescue`.
+- **Reload drill** (2026-12-28, the owner's idea: "some upgrade you get in the team room that give you training to reload faster"; "Just the upgrade", no practice game): `gear.gd DRILL`,
+  300 and 450 coins, 15% and 30% less time with every gun, not less, or nobody would need the pistol. The hands follow by themselves (`view.reload(secs)`), the sound in `game.on_my_reload`. Every computer times
+  its own reloads, so no new NET_VERSION. Tests: `gear_check.gd --kit=...`, `shop_clicks.gd --coins=6000`, `wire_check.sh drill`.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

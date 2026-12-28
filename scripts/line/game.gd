@@ -1089,7 +1089,15 @@ func on_my_reload(secs: float, empty: bool) -> void:
 	var key: String = {"shotgun": "reload/shotgun", "pistol": "reload/pistol", "p45": "reload/pistol", "p57": "reload/pistol", "smg": "reload/rifle_b", "wheel": "reload/wheel", "gl40": "reload/gl40"}.get(id, "reload/rifle")
 	if not bank._sets.has(key):
 		key = "reload/pistol" if id == "wheel" else "reload/rifle"
-	bank.play_flat(key, 2.0, 0.8 if id == "mg" else 1.0)
+	var pitch := 0.8 if id == "mg" else 1.0
+	var full := float(G.GUNS[id]["reload"]) if G.GUNS.has(id) else secs
+	if secs < full * 0.99:                    # the reload drill (gear.gd): the sound keeps up with your hands, and is never longer than they need
+		var set_: Array = bank._sets.get(key, [])
+		var long: float = (set_[0] as AudioStream).get_length() if not set_.is_empty() else 0.0
+		pitch = clampf(maxf(pitch * sqrt(full / secs), long / secs), pitch, pitch * full / secs * 1.02)
+	bank.play_flat(key, 2.0, pitch)
+	if wire and Settings.has_arg("probe"):
+		print("LINE I reload the %s in %.2f s, full time %.2f s" % [id, secs, full])
 
 
 func _unhandled_input(e: InputEvent) -> void:
