@@ -2,7 +2,7 @@ extends Control
 ## The team room between missions: an old boat house at Home Plate. Your fire team at ease, every animal you've made friends with
 ## (one more after each level), the wall map in the corner, and on the right what your coins buy: things for the team
 ## (gear.gd) and the armoury: pistols and parts for your guns (arms.gd), with the gun turning in front of you.
-##   setup()   signal closed
+##   setup(go, wait)   signal closed          go: what the big NEXT MISSION button does (none: there's no such button), wait: who takes you on instead
 
 signal closed
 
@@ -14,6 +14,7 @@ const Soldiers := preload("res://scripts/line/soldier_model.gd")
 const Animals := preload("res://scripts/battle/models_animal.gd")
 const Kit := preload("res://scripts/line/town_kit.gd")
 const Trophies := preload("res://scripts/line/trophies.gd")
+const Story := preload("res://scripts/line/story.gd")
 const GOLD := Color(1.0, 0.82, 0.38)
 const INK := Color(0.93, 0.93, 0.9)
 ## Who comes to live here after which level: kind, where, which way it looks (degrees), what it does.
@@ -42,7 +43,13 @@ var _stage: Node3D                 # behind and in front of it: a dark curtain a
 const GUN_LAYER := 1 << 18
 
 
-func setup() -> void:
+var _next: Callable                # on to the next mission, straight from here
+var _wait := ""                    # with friends: "Next: Level 8. Ben takes everybody there."
+
+
+func setup(go := Callable(), wait := "") -> void:
+	_next = go
+	_wait = wait
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var back := ColorRect.new()
 	back.color = Color(0.02, 0.02, 0.025)
@@ -362,13 +369,33 @@ func _shop() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list)
+	if _wait != "":
+		_label(v, _wait, 18, Color(0.55, 0.9, 0.55))
+	var out := HBoxContainer.new()
+	out.add_theme_constant_override("separation", 10)
+	v.add_child(out)
 	var b := Button.new()
 	b.name = "Back"
 	b.text = "BACK"
-	b.custom_minimum_size = Vector2(0, 54)
+	b.custom_minimum_size = Vector2(120, 66)
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(_close)
-	v.add_child(b)
+	out.add_child(b)
+	if _next.is_valid():               # where you are in the story, and straight there
+		var w: Array = Story.next_words()
+		var go := Button.new()
+		go.name = "Next"
+		go.text = "%s\n%s" % w
+		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		go.custom_minimum_size = Vector2(0, 66)
+		go.add_theme_font_size_override("font_size", 21)
+		Story.golden(go)
+		go.pressed.connect(func() -> void:
+			go.disabled = true
+			_next.call())
+		out.add_child(go)
+	else:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_fill()
 	b.grab_focus.call_deferred()
 

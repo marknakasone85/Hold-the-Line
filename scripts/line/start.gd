@@ -11,6 +11,7 @@ const Levels := preload("res://scripts/line/levels.gd")
 const Backdrop := preload("res://scripts/line/backdrop.gd")
 const Version := preload("res://scripts/line/version.gd")
 const Together := preload("res://scripts/line/together.gd")
+const Story := preload("res://scripts/line/story.gd")
 const GOLD := Color(1.0, 0.82, 0.38)
 
 var _kits := {}
@@ -35,6 +36,7 @@ func _ready() -> void:
 	Net.side = "line"
 	Net.scan_on = false
 	print("START screen")
+	Story.settle()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	if Sfx.has_method("music_play"):
@@ -105,12 +107,13 @@ func _build() -> void:
 	for r in Levels.ROWS:
 		var n := int(r["n"])
 		var b := _choice(pick, str(n), func() -> void:
-			Profile.data["line_hunt" if str(Profile.data.get("line_mode", "story")) == "hunt" else "line_level"] = n
+			Story.pick(n)
 			_refresh())
 		b.custom_minimum_size = Vector2(56, 44)
 		b.disabled = not Levels.ready(n)
 		b.tooltip_text = str(r["name"]) + (" (coming)" if b.disabled else "")
 		_places.append(b)
+		b.draw.connect(func() -> void: Story.mark(b, n, Story.mode()))
 	_about = _label(v, "", 20, Color(0.9, 0.9, 0.88))
 	var go := Button.new()
 	_go = go
@@ -118,21 +121,8 @@ func _build() -> void:
 	go.custom_minimum_size = Vector2(420, 64)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	go.add_theme_font_size_override("font_size", 30)
-	for st in [["normal", GOLD], ["hover", Color(1.0, 0.9, 0.55)], ["pressed", Color(0.85, 0.66, 0.25)], ["focus", GOLD]]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = st[1]
-		box.set_corner_radius_all(6)
-		go.add_theme_stylebox_override(st[0], box)
-	for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		go.add_theme_color_override(cn, Color(0.08, 0.07, 0.05))
-	go.pressed.connect(func() -> void:
-		Profile.save()
-		Net.stop_listening()
-		go.disabled = true
-		_loading()
-		for i in 3:                          # so it's on the screen before the work starts
-			await get_tree().process_frame
-		get_tree().change_scene_to_file("res://scenes/line.tscn"))
+	Story.golden(go)
+	go.pressed.connect(_off)
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 14)
 	v.add_child(pair)
@@ -314,26 +304,19 @@ func _told(text: String) -> void:
 func _team_room() -> void:
 	var room: Control = (load("res://scripts/line/team_room.gd") as GDScript).new()
 	add_child(room)
-	room.setup()
+	room.setup(_off)
 	_page.visible = false
 	room.closed.connect(func() -> void: _page.visible = true)
 
 
-## Making a town and everybody in it takes some seconds: say what's going on.
-func _loading() -> void:
-	var lv: Dictionary = Levels.row(int(Profile.data.get("line_level", 1)))
-	var back := ColorRect.new()
-	back.color = Color(0.01, 0.015, 0.02, 0.86)
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
-	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 16)
-	back.add_child(v)
-	_label(v, str(lv["name"]).to_upper(), 64, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label(v, str(lv["clock"]), 26, Color(0.92, 0.92, 0.9)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label(v, "Your squad is packing. A few seconds...", 20, Color(0.75, 0.75, 0.72)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+## The mission (or the battle, or the hunt) that's picked: from here and from the team room.
+func _off() -> void:
+	if _go.disabled:
+		return
+	_go.disabled = true
+	Profile.save()
+	Net.stop_listening()
+	Story.off_we_go(self)
 
 
 func _label(v: Control, t: String, size_px: int, c: Color) -> Label:
@@ -409,10 +392,7 @@ func _refresh() -> void:
 	var d := str(Profile.data.get("line_difficulty", "easy"))
 	for i in _levels:
 		(_levels[i] as Button).button_pressed = i == d
-	var at := int(Profile.data.get("line_level", 1))
-	if not Levels.ready(at):
-		at = 1
-		Profile.data["line_level"] = 1
+	var at := Story.picked()
 	var hunting := str(Profile.data.get("line_mode", "story")) == "hunt"          # then the numbers are the monsters
 	var prey := clampi(int(Profile.data.get("line_hunt", 1)), 1, Beasts.ROWS.size())
 	if not Beasts.ready(prey):
@@ -424,6 +404,7 @@ func _refresh() -> void:
 		pb.disabled = not (Beasts.ready(i + 1) if hunting else Levels.ready(i + 1))
 		pb.tooltip_text = (str(Beasts.ROWS[i]["name"]) if hunting and i < Beasts.ROWS.size() else str(Levels.row(i + 1)["name"])) + (" (coming)" if pb.disabled else "")
 		pb.button_pressed = i == (prey if hunting else at) - 1
+		pb.queue_redraw()
 	var lv: Dictionary = Levels.row(at)
 	var mode := str(Profile.data.get("line_mode", "story"))
 	if not _modes.has(mode):
@@ -436,9 +417,9 @@ func _refresh() -> void:
 	for i in _armies:
 		(_armies[i] as Button).button_pressed = i == foe
 	_against.visible = mode in ["force", "flags"]
-	_go.text = {"story": "START THE MISSION", "hunt": "START THE HUNT"}.get(mode, "START THE BATTLE")
+	_go.text = Story.go_words()
 	if mode == "story":
-		_about.text = "Level %d: %s.  %s" % [at, lv["name"], lv["where"]]
+		_about.text = Story.about()
 	elif mode == "hunt":
 		var bt: Dictionary = Beasts.ROWS[prey - 1]
 		var best := str(Beasts.best(str(bt["id"])))

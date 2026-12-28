@@ -9,6 +9,7 @@ signal closed
 
 const G := preload("res://scripts/line/guns.gd")
 const Levels := preload("res://scripts/line/levels.gd")
+const Story := preload("res://scripts/line/story.gd")
 const Quick := preload("res://scripts/line/mission_quick.gd")
 const Beasts := preload("res://scripts/line/beasts.gd")
 const Version := preload("res://scripts/line/version.gd")
@@ -228,7 +229,7 @@ func _fill_list() -> void:
 
 
 func _host() -> void:
-	var n := Levels.by_id(Settings.arg("line-level")) if Settings.has_arg("line-level") else int(Profile.data.get("line_level", 1))
+	var n := Levels.by_id(Settings.arg("line-level")) if Settings.has_arg("line-level") else Story.picked()
 	Net.lobby_cfg = Net._clean_cfg({"mode": "line", "level": n, "fight": Settings.arg("line-mode", str(Profile.data.get("line_mode", "story"))), "army": Settings.arg("army", str(Profile.data.get("line_army", "rifles"))), "hunt": int(Settings.arg("hunt", str(Profile.data.get("line_hunt", 1)))),
 		"difficulty": Settings.arg("difficulty", str(Profile.data.get("line_difficulty", "easy"))), "test": Settings.has_arg("line-level")})
 	var why := Net.host_game()
@@ -241,7 +242,12 @@ func _host() -> void:
 func _choose(k: String, v: Variant) -> void:
 	var c: Dictionary = Net.lobby_cfg.duplicate()
 	c[k] = v
-	Profile.data["line_mode" if k == "fight" else "line_" + k] = v
+	if k == "level":
+		Story.pick(int(v), str(c.get("fight", "story")))
+	else:
+		Profile.data["line_mode" if k == "fight" else "line_" + k] = v
+	if k == "fight":                       # the story goes on where it was, whatever map you've had a battle on
+		c["level"] = Story.picked(str(v))
 	Profile.save()
 	Net.set_lobby(c)
 
@@ -295,6 +301,7 @@ func _lobby_page() -> void:
 			b.disabled = not Levels.with_friends(n)
 			b.tooltip_text = str(r["name"]) + (" (with friends: coming)" if b.disabled and Levels.ready(n) else "")
 			_cards.append(["level", n, b])
+			b.draw.connect(func() -> void: Story.mark(b, n, str(Net.lobby_cfg.get("fight", "story"))))
 		var dr := HBoxContainer.new()
 		dr.add_theme_constant_override("separation", 5)
 		_box.add_child(dr)
@@ -352,7 +359,7 @@ func _changed() -> void:
 		_what.text = "Level %d: %s.  %s   (%s)" % [int(r["n"]), r["name"], r["where"], how] if fight == "story" else "%s: %s, against %s.   (%s)" % ["Capture the flag" if fight == "flags" else "Beat their army", r["name"], Quick.ARMIES[str(c.get("army", "rifles"))]["name"], how]
 		var go := _box.find_child("Start", true, false) as Button
 		if go:
-			go.text = {"story": "START THE MISSION", "hunt": "START THE HUNT"}.get(fight, "START THE BATTLE")
+			go.text = {"story": "START LEVEL %d" % int(r["n"]), "hunt": "START THE HUNT"}.get(fight, "START THE BATTLE")
 		if fight == "hunt":
 			var br: Dictionary = Beasts.row(int(c.get("hunt", 1)))
 			_what.text = "%s, %s.  %s   (%s)" % [br["name"], br["title"], br["where"], how]
@@ -363,6 +370,7 @@ func _changed() -> void:
 		for k in _cards:
 			if is_instance_valid(k[2]):
 				(k[2] as Button).set_pressed_no_signal(str(c.get(k[0], "")) == str(k[1]))
+				(k[2] as Button).queue_redraw()
 
 
 func _start() -> void:

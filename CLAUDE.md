@@ -221,6 +221,12 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
 - **Reload drill** (2026-12-28, the owner's idea: "some upgrade you get in the team room that give you training to reload faster"; "Just the upgrade", no practice game): `gear.gd DRILL`,
   300 and 450 coins, 15% and 30% less time with every gun, not less, or nobody would need the pistol. The hands follow by themselves (`view.reload(secs)`), the sound in `game.on_my_reload`. Every computer times
   its own reloads, so no new NET_VERSION. Tests: `gear_check.gd --kit=...`, `shop_clicks.gd --coins=6000`, `wire_check.sh drill`.
+- **Where you are in the story** (2026-12-28, the owner: "it does not really auto advance to the next one, like if you go in the team room, then continue you have no idea where you left off or what is
+  coming next"): only one of the buttons after a level moved you on. Now `scripts/line/story.gd` is the one place that knows: winning moves you on at once (`mission_base._finish` -> `Story.won`), and the
+  results, the team room (NEXT MISSION, straight there), the start screen (ticks, NEXT, "You've finished 7 of 13", CONTINUE: LEVEL 8), the lobby and the loading screen all ask it. Finished = `line_best` has it.
+  A level finished for the first time goes on to the next unfinished one, an old one played again simply to the one after it, with friends always to the one after it. Quick battles have their own map
+  (`line_map`): they used to move you about in the story. `settle()` moves saves from before 1.0.6 on, once. Tests: `campaign_clicks.gd --part=new|old|end|hunt` (real clicks), `wifi_clicks.sh ... --way=room|lobby`,
+  pictures `campaign_show.gd`.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

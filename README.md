@@ -70,6 +70,7 @@ and none of them is really bad: somebody woke them up. Every one has a trick, an
 
 ## And
 
+- **The story goes on where you left off**: the start screen, the team room and the end of every level tell you what you've finished and what comes next.
 - **Quick Battle** and **Capture the Flag** on every map of the story, against the army you choose.
 - **Play together** on the same Wi-Fi, up to five of you: every level, every battle, every monster. One of you hosts, the others press the green button.
   No code, no accounts, no internet. Come late, leave early, come back: it goes on.

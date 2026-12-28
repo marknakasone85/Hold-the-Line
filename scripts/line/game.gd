@@ -13,6 +13,7 @@ const Brain := preload("res://scripts/line/brain.gd")
 const Shots := preload("res://scripts/line/shots.gd")
 const Bank := preload("res://scripts/line/bank.gd")
 const Levels := preload("res://scripts/line/levels.gd")
+const Story := preload("res://scripts/line/story.gd")
 const Hud := preload("res://scripts/line/hud.gd")
 const Calls := preload("res://scripts/line/calls.gd")
 const Orders := preload("res://scripts/line/orders.gd")
@@ -185,7 +186,7 @@ func _ready() -> void:
 	bank.name = "Bank"
 	add_child(bank)
 	var t0 := Time.get_ticks_msec()
-	var n := Levels.by_id(Settings.arg("line-level")) if Settings.has_arg("line-level") else int(Profile.data.get("line_level", 1))
+	var n := Levels.by_id(Settings.arg("line-level")) if Settings.has_arg("line-level") else Story.picked()
 	if not Levels.ready(n, Settings.has_arg("line-level")):
 		n = 1
 	if wire:

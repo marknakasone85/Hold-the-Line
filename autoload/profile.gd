@@ -28,7 +28,8 @@ func defaults() -> Dictionary:
 
 ## What isn't there until the first time it's needed (coins: gear.gd cash() works out what somebody who played before gets). Without this
 ## list they were saved, but never read again: coins, gun parts and the mode were gone when the game was opened the next time.
-const LATER := {"line_cash": TYPE_INT, "line_arms": TYPE_DICTIONARY, "line_mode": TYPE_STRING, "line_army": TYPE_STRING, "line_hunt": TYPE_INT, "line_hunts": TYPE_DICTIONARY}
+const LATER := {"line_cash": TYPE_INT, "line_arms": TYPE_DICTIONARY, "line_mode": TYPE_STRING, "line_army": TYPE_STRING, "line_hunt": TYPE_INT, "line_hunts": TYPE_DICTIONARY,
+	"line_map": TYPE_INT, "line_story": TYPE_INT}          # (story.gd: the map of a quick battle, and whether an older save has been moved on)
 
 
 ## Hold the Line keeps its own copy (line.json): the vehicle game up to 0.11 shares profile.json and drops everything it doesn't know

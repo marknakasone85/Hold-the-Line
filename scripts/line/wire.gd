@@ -23,6 +23,7 @@ extends Node
 const G := preload("res://scripts/line/guns.gd")
 const Arms := preload("res://scripts/line/arms.gd")
 const Gear := preload("res://scripts/line/gear.gd")
+const Story := preload("res://scripts/line/story.gd")
 const Car := preload("res://scripts/line/car.gd")
 const Truck := preload("res://scripts/line/truck.gd")
 const Heli := preload("res://scripts/line/heli.gd")
@@ -2375,30 +2376,31 @@ func _sure(v: Control, hud: Node, text: String, again: String, does: Callable) -
 func end_buttons(v: Control, hud: Node) -> void:
 	var Together: GDScript = load("res://scripts/line/together.gd")
 	var n := int(game.level_info["n"])
-	# beside the numbers: under them it would run off the screen
-	var both := HBoxContainer.new()
-	both.add_theme_constant_override("separation", 56)
-	v.get_parent().add_child(both)
-	v.reparent(both, false)
-	v = VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 14)
-	both.add_child(v)
+	var next := 0                          # the next level of the story, if that's what you're playing
+	if not game.mission.get("quick") and n < Story.last() and game.Levels.with_friends(n + 1, Net.battle_cfg.get("test", false) == true):
+		next = n + 1
+	v = hud._beside(v)
 	var l := _label(v, 24, Color(1.0, 0.82, 0.38))
 	l.text = "Who do you want to be next?"
 	Together.picks(v, 124.0)
 	if host:
-		if not game.mission.get("quick") and n < game.Levels.ROWS.size() and game.Levels.with_friends(n + 1, Net.battle_cfg.get("test", false) == true):
-			hud._button(v, "Everybody on to level %d: %s" % [n + 1, game.Levels.row(n + 1)["name"]], func() -> void: _on_to(n + 1))
+		if next > 0:
+			hud._button(v, "Everybody on to level %d: %s" % [next, game.Levels.row(next)["name"]], func() -> void: _on_to(next))
+			Story.golden(v.get_child(-1))
 		var prey: int = game.Beasts.picked()
 		if prey > 0 and prey < game.Beasts.ROWS.size() and game.Beasts.with_friends(prey + 1, Net.battle_cfg.get("test", false) == true):
 			hud._button(v, "Everybody on to the next monster: %s" % game.Beasts.ROWS[prey]["name"], func() -> void: _on_to(n, prey + 1))
 		hud._button(v, "Everybody plays this one again", func() -> void: _on_to(n))
-		hud._button(v, "Everybody back to the lobby", func() -> void: Net.return_to_lobby())
+		hud._button(v, "Everybody back to the lobby", func() -> void:
+			if next > 0:                       # the lobby stands on the next one, not on the one you've just finished
+				var c: Dictionary = Net.lobby_cfg.duplicate()
+				c["level"] = next
+				Net.set_lobby(c)
+			Net.return_to_lobby())
 	else:
 		var w := _label(v, 22, Color(0.55, 0.9, 0.55))
-		w.text = "%s takes everybody on from here. Just wait!" % Net.player_name(1)
-	hud._button(v, "Spend your coins in the team room", func() -> void: _shop(hud))
+		w.text = "%s takes everybody on from here. Just wait!%s" % [Net.player_name(1), "\nNext:  Level %d, %s" % [next, game.Levels.row(next)["name"]] if next > 0 else ""]
+	hud._button(v, "Spend your coins in the team room", func() -> void: _shop(hud, next))
 	_sure(v, hud, "Stop the game" if host else "Leave the game", "Sure? Press again" + (": it stops for everybody" if host else " to leave"), func() -> void: Net.leave(true))
 
 
@@ -2406,7 +2408,7 @@ func _on_to(n: int, prey := 0) -> void:
 	if prey > 0:
 		Profile.data["line_hunt"] = prey
 	elif game.Beasts.picked() == 0:
-		Profile.data["line_level"] = n
+		Story.pick(n, str(Net.battle_cfg.get("fight", "story")))
 	Profile.save()
 	var c: Dictionary = Net.lobby_cfg.duplicate()
 	c["level"] = n
@@ -2416,10 +2418,15 @@ func _on_to(n: int, prey := 0) -> void:
 
 
 ## The team room, over the results: you stay in the game.
-func _shop(hud: Node) -> void:
+func _shop(hud: Node, next := 0) -> void:
 	var room: Control = (load("res://scripts/line/team_room.gd") as GDScript).new()
 	hud.add_child(room)
-	room.setup()
+	if next == 0:
+		room.setup()
+	elif host:
+		room.setup(func() -> void: _on_to(next))
+	else:
+		room.setup(Callable(), "Next: Level %d, %s. %s takes everybody there." % [next, game.Levels.row(next)["name"], Net.player_name(1)])
 
 
 # ================================================================ tests

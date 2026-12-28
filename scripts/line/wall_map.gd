@@ -380,7 +380,7 @@ func _words(sz: Vector2, k: float) -> void:
 
 func _credits(sz: Vector2, k: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.62 * smoothstep(9.0, 10.5, _t)))
-	var pic = Engine.get_meta("line_photo", null)          # the picture with everybody in it (finale.gd)
+	var pic = Engine.get_meta("line_photo") if Engine.has_meta("line_photo") else null          # the picture with everybody in it (finale.gd)
 	if pic is Texture2D:
 		var w := minf(sz.x * 0.42, 760.0 * k)
 		var r := Rect2(sz.x * 0.055, sz.y * 0.5 - w * 0.34, w, w * pic.get_height() / pic.get_width())

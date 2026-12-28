@@ -145,6 +145,7 @@ func _run() -> void:
 		root.size = Vector2i(int(s[0]), int(s[1]))
 	pr.data["line_sign"] = "Hosty" if host else "Joiny"
 	pr.data["line_done"] = 13
+	pr.data["line_best"] = {}
 	for k in ["line_mode", "line_hunt", "line_level", "line_difficulty"]:          # (left over from the last time this test ran)
 		pr.data[k] = {"line_mode": "story", "line_hunt": 1, "line_level": 1, "line_difficulty": "easy"}[k]
 	pr.data["line_kit"] = "rifleman"
@@ -203,7 +204,7 @@ func _run() -> void:
 
 func _play() -> void:
 	var st: Node = root.get_node("Settings")
-	await _fight(1)
+	await _fight(1, st.arg("way", "on") != "on")
 	await _next_level()
 	await _fight(2)
 	await _home()
@@ -234,7 +235,7 @@ func _lobby_friend() -> void:
 
 
 ## Walking, looking, shooting: and the other one sees it.
-func _fight(level: int) -> void:
+func _fight(level: int, short := false) -> void:
 	var from_ := Time.get_ticks_msec()
 	await until(func() -> bool: return current_scene != null and current_scene.get("wire") != null and current_scene.get("me") != null and int(current_scene.level_info["n"]) == level, 60.0)
 	var there := Time.get_ticks_msec()
@@ -251,6 +252,8 @@ func _fight(level: int) -> void:
 	ok("level %d: you're who you chose" % level, g.me.kit_id == kit, g.me.kit_id)
 	ok("level %d: your sight is on your gun" % level, ("x3" if host else "x10") in g.view.name_ and (level == 1 or host or "suppressor" in g.view.name_), g.view.name_)
 	ok("level %d: your friend is there" % level, await until(func() -> bool: return friend() != null, 10.0))
+	if short:
+		return
 	if level > 1:                            # (it starts with a long flight: only who is there, and with what)
 		await wait(3.0)
 		ok("level %d: your friend's soldier has the right gun" % level, friend() != null and str(friend().guns[0]["id"]) == ("sniper" if host else "mg"), str(friend().guns.map(func(q): return q["id"])) if friend() else "")
@@ -305,10 +308,31 @@ func _next_level() -> void:
 		await wait(1.0)
 	ok("the page with the numbers", g.hud._end != null and is_instance_valid(g.hud._end))
 	await wait(1.0)
+	var way := str(root.get_node("Settings").arg("way", "on"))
 	if host:
 		await wait(8.0)
+		if way == "room":                    # through the team room, and straight on from there
+			await click("Spend your coins in the team room")
+			await wait(0.6)
+			ok("the team room says what's next", find("Next") != null and "Level 2: Rooftops" in find("Next").text, find("Next").text if find("Next") else "no button")
+			await click("Next")
+			return
+		if way == "lobby":                   # back to the lobby: it stands on the next one
+			await click("Everybody back to the lobby")
+			ok("the lobby again", await until(func() -> bool: return find("Start") != null, 25.0))
+			ok("on level 2 now", int(net.lobby_cfg["level"]) == 2 and find("Start").text == "START LEVEL 2", "%s, %s" % [str(net.lobby_cfg), find("Start").text if find("Start") else ""])
+			await click("Beat their army")
+			await click("9")
+			ok("a battle on map 9", int(net.lobby_cfg["level"]) == 9 and net.lobby_cfg["fight"] == "force", str(net.lobby_cfg))
+			await click("The story")
+			ok("and the story is still on level 2", int(net.lobby_cfg["level"]) == 2, str(net.lobby_cfg))
+			await wait(9.0)
+			await click("Start")
+			return
 		await click("Everybody on to")
 		return
+	ok("the friend knows what's next", root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and "Next:  Level 2, Rooftops" in l.text))
+	ok("the friend's own story has moved on, too", int(root.get_node("Profile").data["line_level"]) == 2)
 	# the friend buys something while the host waits: it's on the gun in the next level
 	await click("Spend your coins in the team room")
 	await wait(0.6)

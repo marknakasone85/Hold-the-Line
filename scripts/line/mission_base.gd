@@ -29,6 +29,7 @@ const Animals := preload("res://scripts/battle/models_animal.gd")
 const Car := preload("res://scripts/line/car.gd")
 const Truck := preload("res://scripts/line/truck.gd")
 const Helper := preload("res://scripts/line/helper.gd")
+const Story := preload("res://scripts/line/story.gd")
 const HQ := "Home Plate"
 const ALIVE := 30                 # never more of them at once than this: the rest wait their turn just out of town
 
@@ -54,6 +55,7 @@ var _sweep_t := 4.0
 var _in_the_way: Array = []            # whoever you had walked past and has to come out now
 var _hunt := Vector3.INF           # the last one who keeps you from taking a place
 var _tries := 0                   # how often you had to start again in this mission
+var next_level := 0                # what comes after this one, once it's won (story.gd); 0 = that was everything
 var new_medals := 0                # earned with this level just now
 var coins: Array = []              # what this level paid: [text, coins]...
 var auto_runs := false             # the test player runs for it and doesn't stop to shoot
@@ -1815,10 +1817,12 @@ func _finish() -> void:
 	aim = Vector3.INF
 	print("MISSION DONE t=%.0f %s" % [game.clock, str(game.stats)])
 	Sfx.music_sting("victory")
+	var fresh := not Story.finished(int(info.get("n", 1)))
 	new_medals = Gear.award(int(info.get("n", 1)), game.stats, game.difficulty)
 	var first := int(Profile.data.get("line_done", 0)) < int(info.get("n", 1))
 	Profile.data["line_done"] = maxi(int(Profile.data.get("line_done", 0)), int(info.get("n", 1)))
 	coins = Gear.reward(int(info.get("n", 1)), game.stats, game.difficulty, new_medals, first)
+	next_level = Story.won(int(info.get("n", 1)), fresh, game.wire != null)          # you're on to the next one, whatever you press now
 	if Profile.has_method("save"):
 		Profile.save()
 	if goodbye() != "" and (not game.auto or Settings.has_arg("farewell")):          # first: goodbye to whoever helped you

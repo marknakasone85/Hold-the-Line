@@ -10,6 +10,7 @@ const Keys := preload("res://scripts/line/keys.gd")
 const Icons := preload("res://scripts/line/gun_icons.gd")
 const Scope := preload("res://scripts/line/view_guns_scope.gd")
 const Helper := preload("res://scripts/line/helper.gd")
+const Story := preload("res://scripts/line/story.gd")
 const WallMap := preload("res://scripts/line/wall_map.gd")
 
 const INK := Color(0.94, 0.95, 0.92)
@@ -1382,6 +1383,37 @@ func _credits() -> Array:
 	return o
 
 
+## A second column, beside the numbers: under them the last buttons would run off the screen.
+func _beside(v: Control) -> VBoxContainer:
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 56)
+	v.get_parent().add_child(both)
+	v.reparent(both, false)
+	var w := VBoxContainer.new()
+	w.alignment = BoxContainer.ALIGNMENT_CENTER
+	w.add_theme_constant_override("separation", 14)
+	both.add_child(w)
+	return w
+
+
+func _say_next(v: Control, t: String) -> void:
+	var l := Label.new()
+	l.text = t
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(500, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 20)
+	v.add_child(l)
+
+
+## From the results into a level: one press is enough, and the screen says where you're going.
+func _leave_for(v: Control) -> void:
+	for b in v.find_children("*", "Button", true, false):
+		b.disabled = true
+	Profile.save()
+	Story.off_we_go(self)
+
+
 func _show_numbers() -> void:
 	var p := _panel(str(game.level_info["end"]))
 	_end = p[0]
@@ -1435,14 +1467,34 @@ func _show_numbers() -> void:
 	if game.wire:
 		game.wire.end_buttons(v, self)
 		return
-	var next := int(game.level_info["n"]) + 1
-	if game.Levels.ready(next) and next <= game.Levels.ROWS.size() and not game.mission.get("quick"):
-		_button(v, "Level %d: %s" % [next, game.Levels.row(next)["name"]], func() -> void:
-			Profile.data["line_level"] = next
-			Profile.save()
-			get_tree().reload_current_scene())
+	v = _beside(v)
+	var n := int(game.level_info["n"])
+	var how := Story.mode()
+	if not game.mission.get("quick"):
+		var next: int = game.mission.next_level
+		if next == 0:                      # every one of them
+			_say_next(v, "You've finished all %d missions. That's the whole story!" % Story.last())
+		else:
+			var say := "Next:  %s" % game.Levels.row(next)["where"]
+			if not Story.finished(next) and Story.count() == Story.last() - 1:
+				say = "One mission is still waiting for you:"
+			elif next < n:
+				say = "You've left some out. This one is still waiting for you:"
+			_say_next(v, say)
+			_button(v, "ON TO LEVEL %d:  %s" % [next, str(game.Levels.row(next)["name"]).to_upper()], func() -> void:
+				Story.pick(next, "story")
+				_leave_for(v))
+			Story.golden(v.get_child(-1))
+	elif how == "hunt" and game.Beasts.ready(game.Beasts.picked() + 1):
+		var prey: int = game.Beasts.picked() + 1
+		_button(v, "On to the next monster: %s" % game.Beasts.row(prey)["name"], func() -> void:
+			Story.pick(prey, "hunt")
+			_leave_for(v))
+		Story.golden(v.get_child(-1))
 	_button(v, "Spend your coins in the team room", func() -> void:
 		Engine.set_meta("line_team_room", true)
 		get_tree().change_scene_to_file("res://scenes/line_start.tscn"))
-	_button(v, "Play it again", func() -> void: get_tree().reload_current_scene())
+	_button(v, "Play it again", func() -> void:
+		Story.pick(game.Beasts.picked() if how == "hunt" else n, how)
+		_leave_for(v))
 	_button(v, "Back to the start screen", func() -> void: get_tree().change_scene_to_file("res://scenes/line_start.tscn"))
