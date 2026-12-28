@@ -9,6 +9,11 @@ A first-person adventure for Mac, Windows and Linux: 13 levels all over the worl
 Wi-Fi. Made by a family for Jacob and his friends, with [Godot](https://godotengine.org). Every house, mountain, soldier and gorilla
 is made by code.
 
+[![Watch the trailer: a fire team of four, and a donkey](screenshots/hold/trailer.jpg)](https://youtu.be/iQkQnvmpXxA)
+
+**[Watch the trailer](https://youtu.be/iQkQnvmpXxA)** (1 minute) or **[download the game](https://github.com/marknakasone85/Hold-the-Line/releases/latest)**. It's free: no ads,
+no accounts, nothing to buy.
+
 ## The story
 
 Thirteen places, each with its own trick, its own weather, and its own animal who helps you.
