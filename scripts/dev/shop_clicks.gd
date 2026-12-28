@@ -180,7 +180,10 @@ func _buy(room: Node, pr: Node, Gear: GDScript) -> void:
 		ok("the page %s opens" % q[0], room._page == q[0], room._page)
 		var k := 0
 		for n: String in q[1]:
-			var b: Button = room.find_child(n, true, false)
+			var b: Button = null          # (the gun on the table has the same name: only the button counts)
+			for q2 in room.find_children(n, "Button", true, false):
+				b = q2
+				break
 			if b == null:
 				ok("there's a %s" % n, false)
 				continue
