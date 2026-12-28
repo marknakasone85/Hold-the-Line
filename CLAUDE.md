@@ -218,6 +218,8 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   bullets with a name over them, `hud.got`, "stays here for later"); bananas that ran out while the gorillas still helped (on purpose: the banana only saves them the rest; now said).
   **The lesson: whatever can be picked up, pressed or followed says its name and what to do when you're near, and says so when it doesn't work.** Tests: `flash_check.gd`
   (`--line-step=2` and `5`), `rat_check.gd`, `charge_check.gd` (every level with bomb packs), `rescue_show.gd`, `kids_show.gd`, `kin_show.gd`; `wire_check.sh string sloth driver rescue`.
+- **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and
+  its parts, straight from the engine), and `tools/build_all.sh` puts GODOT_COPYRIGHT.txt and SOUND_CREDITS.txt next to the PC programs. Test: `scripts/dev/licence_clicks.gd`.
 - **Every animal says what it's for** (`helper.gd`, 2026-12-27; the owner after 1.0.3: level 7 "was great and clear. The role of the animals could be more clear on some levels"):
   a big card the first time it can do something, a small one over your guns (ready / at work / resting / what it has done), its name over it, its own words for F, a scene the
   first time (`see_job`), a result (`helped_by`). A mission says what's different in `_helper(d)`; a new animal needs a row in `helper.gd WHO`. Test with the real F key:
