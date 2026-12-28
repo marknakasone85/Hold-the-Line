@@ -204,6 +204,7 @@ func _build() -> void:
 	v.add_child(foot)
 	_choice(foot, "TEAM ROOM  ★", _team_room).toggle_mode = false
 	_choice(foot, "The vehicle battles (0.11)", func() -> void: get_tree().change_scene_to_file("res://scenes/menu.tscn")).toggle_mode = false
+	_choice(foot, "Licences", func() -> void: (load("res://scripts/line/licences.gd") as GDScript).popup(self)).toggle_mode = false
 	_choice(foot, "Quit", func() -> void: Settings.quit_game()).toggle_mode = false
 	var card := PanelContainer.new()
 	var skin := StyleBoxFlat.new()
