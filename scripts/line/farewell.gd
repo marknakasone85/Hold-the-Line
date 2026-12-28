@@ -4,6 +4,8 @@ extends Node3D
 ## after a level is won, before the wall map: everybody round the animal with their guns on their backs, somebody strokes it, it
 ## gets a medal, does its own thing, and then they walk off while it looks after them. Space skips it.
 ##   play(game, kind, name)   -> signal finished          camera(dt) -> true while it runs (mission_base asks it)
+## If somebody was caught here (mission.villain, arrest.gd), he lies in front of them, tied up, has a picture of his own, and is dragged off with
+## them at the end (the owner, 2026-12-29: "the team, animal, as normal, but the person captured hog tied on the ground").
 ## Everybody here is a stand-in: the real soldiers and the real animal are only hidden, so nothing in the mission changes.
 
 signal finished
@@ -48,7 +50,10 @@ const WHO := {
 		"lines": [["heavy", "Nice bear. Good bear. Very big bear."], ["medic", "He's purring. Do bears purr?"], ["sniper", "Walk. Don't run. Smile."]], "end": "The guards are still running."},
 }
 ## How long each picture stays.
-const CUTS := [5.4, 5.0, 4.4, 6.4]
+const CUTS := [5.4, 5.0, 4.4, 6.4, 4.8]          # (the last one is his, and comes in the middle)
+## What he has to say about it, lying there: [who, what].
+const HIS := {"regent": "Somebody is going to pay for this coat.", "marshal": "He's still wearing my hat. And it SUITS him.", "falconer": "Untie me and I'll give you a drone. A nice one.",
+	"colonel": "She's looking at me. Make her stop looking at me.", "admiral": "Where's my watch? WHERE IS MY WATCH?"}
 
 var game: Node
 var kind := ""
@@ -56,6 +61,9 @@ var pet_name := ""
 var _w := {}
 var _t := 0.0
 var _cut := -1
+var _order := [0, 1, 2, 3]
+var _nth := -1
+var _him: Node3D                  # whoever was caught, tied up on the ground
 var _on := false
 var _pet: Node3D                  # the animal
 var _pet_st := {}
@@ -172,7 +180,7 @@ func _hide_everybody() -> void:
 			u.visible = false
 			_hid.append(u)
 	var m: Node = game.mission
-	for n in [m.animal, m.get("troop"), m.get("_marshal"), m.get("_colonel"), m.get("_falconer")]:
+	for n in [m.animal, m.get("troop"), m.get("prisoner")]:
 		if n != null and is_instance_valid(n) and n.visible:
 			n.visible = false
 			_hid.append(n)
@@ -236,6 +244,23 @@ func _make() -> void:
 		_men.append({"node": man, "st": st, "kit": k, "yaw": man.rotation.y, "v": 0.0})
 	for q in _men + []:
 		_layers(q["node"])
+	var who := str(game.mission.get("villain"))
+	if HIS.has(who):
+		_him = (load("res://scripts/line/villain.gd") as GDScript).new()
+		add_child(_him)
+		_him.setup(who)
+		_layers(_him)
+		if not Settings.blood:
+			_him.cushion()
+		if who == "marshal" and kind == "gorilla":
+			_him.beret_on(_pet)
+		var right := _front.cross(Vector3.UP)
+		_him.global_position = _ground(_at + _front * (1.05 + s * 0.62) - right * (0.30 + s * 0.2))
+		var look := (right + _front * 0.35).normalized()          # across the picture, his face half to you
+		_him.rotation.y = atan2(-look.x, -look.z)
+		_him.be("tied", 0.0)
+		_him.settle()
+		_order = [0, 1, 4, 2, 3]
 
 
 ## A wooden crate of planks, h high, standing on its origin.
@@ -371,25 +396,31 @@ func _label(v: Node, px: int, c: Color) -> Label:
 
 # ---------------------------------------------------------------- the pictures
 func _next() -> void:
-	_cut += 1
+	_nth += 1
 	_t = 0.0
-	if _cut >= CUTS.size():
+	if _nth >= _order.size():
 		_end()
 		return
+	_cut = _order[_nth]
 	_pet_st = {"speed": 0.0}
-	_pet_st.merge((_w["does"] as Array)[clampi(_cut - 1, 0, 2)] if _cut > 0 else {"sit": true} if kind in ["saint_bernard", "gorilla", "snow_monkey"] else {}, true)
+	_pet_st.merge((_w["does"] as Array)[clampi((_cut if _cut < 4 else 2) - 1, 0, 2)] if _cut > 0 else {"sit": true} if kind in ["saint_bernard", "gorilla", "snow_monkey"] else {}, true)
+	_pet_st["hat"] = _him != null and _him.who == "marshal"
 	_medal.visible = _cut >= 1
 	var pet: Vector3 = _pet.to_global(_w["pet"])
 	for i in _men.size():
 		var q: Dictionary = _men[i]
 		var st: Dictionary = q["st"]
 		var n: Node3D = q["node"]
-		st["pet"] = 1.0 if (i == 0 or i == 1 and _cut == 0) and _cut < 3 else 0.0
+		st["pet"] = 1.0 if (i == 0 or i == 1 and _cut == 0) and _cut != 3 else 0.0
 		st["pet_at"] = n.to_local(pet) if i == 0 else n.to_local(_pet.to_global((_w["pet"] as Vector3) * Vector3(-1, 1, 1)))
-		st["look_at"] = n.to_local(_pet.to_global(_w["head"]))
+		st["look_at"] = n.to_local(_pet.to_global(_w["head"]) if _cut != 4 or i < 2 else _him.eyes())
 		st["salute"] = _cut == 2 and i in [2, 3]
 		st["wave"] = _cut == 3 and i in [1, 4]
-	if _cut < 3:
+	if _cut == 4:
+		_who.text = str(_him.NAMES[_him.who])
+		_words.text = str(HIS[_him.who])
+		game.calls.to_me(_who.text, _words.text, 5, "", 0.0)
+	elif _cut < 3:
 		var l: Array = (_w["lines"] as Array)[_cut]
 		var sign_name := _sign(str(l[0]))
 		_who.text = sign_name
@@ -400,6 +431,16 @@ func _next() -> void:
 		_words.text = str(_w["end"])
 		for q in _men:                     # and off they go
 			q["st"]["kneel"] = false
+		if _him:                           # two of them take him along
+			_him.uncushion()
+			_him.be("dragged", 0.0)
+			var mid := _ground(((_men[2]["node"] as Node3D).global_position + (_men[3]["node"] as Node3D).global_position) * 0.5 + _front * (0.9 + float(_w["size"]) * 0.9) + _front.cross(Vector3.UP) * (0.95 + float(_w["size"]) * 0.45))
+			_him.global_position = mid
+			_him.rotation.y = atan2(-_front.x, -_front.z)
+			for i in 2:
+				(_men[2 + i]["node"] as Node3D).global_position = _ground(mid + _front.cross(Vector3.UP) * [-0.60, 0.60][i] + _front * 0.05)
+				(_men[2 + i]["node"] as Node3D).rotation.y = _him.rotation.y
+			_him.settle()
 
 
 ## The real call sign of the one with that job (you, if it's yours).
@@ -428,9 +469,9 @@ func camera(dt: float) -> bool:
 	var fov := 40.0
 	match _cut:
 		0:                                     # everybody, the camera glides past
-			var r := 3.9 + s * 1.7
-			pos = _at + _front.rotated(Vector3.UP, lerpf(0.55, 0.10, k)) * r + Vector3(0, 1.45 + s * 0.12, 0)
-			to = _at + Vector3(0, 0.95 + s * 0.18, 0)
+			var r := 3.9 + s * 1.7 + (1.5 if _him else 0.0)          # (he lies in front of them)
+			pos = _at + _front.rotated(Vector3.UP, lerpf(0.55, 0.10, k)) * r + Vector3(0, 1.45 + s * 0.12 + (0.45 if _him else 0.0), 0)
+			to = _at + Vector3(0, 0.95 + s * 0.18 - (0.20 if _him else 0.0), 0)
 			fov = 46.0
 		1:                                     # its face, and a hand
 			var r := 0.75 + s * 1.15
@@ -441,6 +482,12 @@ func camera(dt: float) -> bool:
 			pos = _pet.to_global((_w["head"] as Vector3) * Vector3(1, 1, 0.2)) - _front * (1.0 + s * 1.3) * 0.0 + _front * (2.2 + s * 1.5) + right * (1.7 + s * 0.4) * lerpf(1.0, 0.75, k) + Vector3(0, 0.35, 0)
 			to = _at + Vector3(0, 1.05 + s * 0.12, 0) - _front * 0.4
 			fov = 42.0
+		4:                                     # down on the ground with him, the others behind
+			var eyes: Vector3 = _him.eyes()
+			var ahead: Vector3 = -_him.global_basis.z
+			pos = eyes + (ahead * 1.15 + _front * 0.95).normalized() * lerpf(1.75, 1.45, k) + Vector3(0, 0.16, 0)
+			to = eyes.lerp(_him.global_position + Vector3(0, 0.3, 0), 0.30) + Vector3(0, 0.10, 0)
+			fov = 46.0
 		3:                                     # from behind it, low: they walk off
 			pos = _pet.to_global(Vector3(0, 0, 0)) - _front * (1.9 + s * 1.6) + right * (0.55 + s * 0.35) + Vector3(0, float((_w["head"] as Vector3).y) * 0.75 + 0.35 + 0.25 * k, 0)
 			to = _at + _front * 5.0 + Vector3(0, 0.9 + float(_w.get("on", 0.0)) * 0.4, 0)
@@ -463,6 +510,15 @@ func _clear(to: Vector3, pos: Vector3) -> Vector3:
 
 func _live(dt: float) -> void:
 	Animals.animate(_pet, _pet_st, dt)
+	if _him:
+		if _cut == 3:                      # between the two of them, wherever they go
+			var a: Node3D = _men[2]["node"]
+			var b: Node3D = _men[3]["node"]
+			_him.global_position = (a.global_position + b.global_position) * 0.5 - _front * 0.05
+			_him.rotation.y = lerp_angle(a.rotation.y, b.rotation.y, 0.5)
+			_men[2]["st"]["grab_r"] = a.to_local(_him.arm(true))
+			_men[3]["st"]["grab_l"] = b.to_local(_him.arm(false))
+		_him.tick(dt)
 	for m in _more:
 		if m[1].has("quokka"):
 			m[1]["happy"] = maxf(0.0, sin((_t - 0.7 * int(m[1]["quokka"])) * 3.2)) if _cut in [1, 3] and _t > 0.7 * int(m[1]["quokka"]) else 0.0
@@ -477,8 +533,8 @@ func _live(dt: float) -> void:
 		var q: Dictionary = _men[i]
 		var st: Dictionary = q["st"]
 		var n: Node3D = q["node"]
-		if _cut == 3 and _t > 0.15 * i:
-			var dir := _front.rotated(Vector3.UP, (i - 2) * 0.10)
+		if _cut == 3 and _t > (0.15 * i if _him == null or i != 3 else 0.30):
+			var dir := _front.rotated(Vector3.UP, (i - 2) * 0.10 if _him == null or not i in [2, 3] else 0.0)
 			q["v"] = move_toward(float(q["v"]), 1.55, dt * 1.8)
 			n.rotation.y = lerp_angle(n.rotation.y, atan2(-dir.x, -dir.z), minf(1.0, dt * 3.2))
 			var p := n.global_position - n.global_basis.z * float(q["v"]) * dt

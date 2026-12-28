@@ -72,7 +72,7 @@ the leaves, and Scorn's soldiers run when they come. They never use a gun and no
    through). Two ways through each ring, so you choose. Machine guns on the wall: the troop throws logs at them.
 5. **The courtyard.** Hold it for three waves, with six gorillas. Trucks come through the gate and get turned over.
 6. **The keep.** Up the stairs, the safe, and the Marshal, hiding in a cupboard, because Tumbo is sitting in his chair,
-   wearing his hat. Down to the boats; the troop stands on the broken wall and drums.
+   wearing his hat. (How everybody with a face is caught, on levels 3, 5, 6, 8, 11 and 13: `arrest.gd`.) Down to the boats; the troop stands on the broken wall and drums.
 
 **New code:** `troop.gd` (the gorillas: follow you, charge, throw, break, rest, eat), `scripts/battle/models_animal_gorilla.gd`,
 walls that break in `place_gorilla.gd`, bananas in `finds.gd` and in your hand (`view_extras.gd`).

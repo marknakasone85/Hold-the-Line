@@ -84,6 +84,7 @@ var openings: Array = []      # per floor: {side, at, kind}
 var gaps: Array = []          # ways onto the roof through the parapet: [side, at, width]
 var cfg_safe_set := false
 var safe_look := Vector3.FORWARD
+var desks: Array = []            # every office desk: [the floor under it, which way he looks who hides there, how (villain.gd): hide_under = his boots stick out in front]
 var safe_at := Vector3.ZERO      # in front of the headquarters' safe
 var cur_floor := 0
 var it_rect := Rect2()

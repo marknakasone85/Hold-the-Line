@@ -204,10 +204,17 @@ func _next() -> void:
 					q["node"].visible = false
 		3:
 			_stand(true)
-			_boss.visible = true
-			_boss.global_position = _p(0.55, 0.0)
-			_face(_boss, _c + _front * 12.0)
-			_boss_st = {"speed": 0.0, "captive": true}
+			_boss.visible = false              # he lies in front of everybody now
+			_him = (load("res://scripts/line/villain.gd") as GDScript).new()
+			add_child(_him)
+			_him.setup("scorn")
+			_layers(_him)
+			if not Settings.blood:
+				_him.cushion()
+			_him.global_position = _p(4.15, -0.15)
+			_face(_him, _him.global_position + _right * 1.0 + _front * 0.45)
+			_him.be("tied", 0.0)
+			_him.settle()
 			for q in _folk:
 				q["node"].visible = true
 			if DisplayServer.get_name() != "headless":
@@ -304,6 +311,8 @@ func _live(dt: float) -> void:
 	else:
 		_boss_st["look_at"] = _boss.to_local(_c + _front * 9.0 + Vector3(0, 0.4, 0))          # at the floor
 	Soldiers.animate_soldier(_boss, _boss_st, dt)
+	if _him:
+		_him.tick(dt)
 	var lens := _c + _front * 13.0 + Vector3(0, 1.8, 0)
 	for q in _folk:
 		var n: Node3D = q["node"]

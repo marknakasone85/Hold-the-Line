@@ -701,6 +701,7 @@ func _fill_spots() -> void:
 		if h.cfg_safe_set:
 			spots["safe"] = h.safe_at
 			spots["safe_look"] = h.safe_look
+			spots["desks"] = h.desks
 	for k: String in plan.get("spots", {}):
 		spots[k] = _spot(plan["spots"][k])
 	if plan.has("machine_guns") and plan.has("areas"):

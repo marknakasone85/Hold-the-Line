@@ -830,7 +830,7 @@ static func dress_scorn(b, cls: String, bd: Dictionary, who := {}, steel := fals
 
 # ================================================================= the villains with faces
 ## The Marshal: a red beret, dark glasses, a big moustache, and more pockets and ribbons than he has earned.
-static func dress_marshal(b, bd: Dictionary) -> void:
+static func dress_marshal(b, bd: Dictionary, hat := true) -> void:
 	bd["belly"] = 0.022
 	var tan_ := Color(0.58, 0.46, 0.30)
 	var red := Color(0.50, 0.055, 0.050)
@@ -891,9 +891,10 @@ static func dress_marshal(b, bd: Dictionary) -> void:
 		b.mat(M.METAL, Color(0.80, 0.62, 0.22), 0.3)
 		for q in 2:
 			b.ball(Vector3(s * (0.140 + q * 0.030), 1.478, 0.010), Vector3(0.008, 0.004, 0.008), 8, 4)
-	var f := Head.head(b, Head.MARSHAL, true, true)
+	var f := Head.head(b, Head.MARSHAL, hat, true)
 	Head.shades(b, f)
-	Head.beret(b, red)
+	if hat:
+		Head.beret(b, red)
 
 
 ## The Falconer: a leather jacket with a woolly collar, a flying helmet, a white silk scarf.
@@ -1008,6 +1009,57 @@ static func dress_admiral(b, bd: Dictionary) -> void:
 			b.ball(Vector3(s * (0.130 + q * 0.026), 1.4795, 0.010), Vector3(0.007, 0.004, 0.007), 8, 4)
 	Head.head(b, Head.ADMIRAL, true, true)
 	Head.officer_cap(b, Color(0.88, 0.88, 0.86), navy.darkened(0.2))
+
+
+## The Regent: a white parade coat that has never been outside, a purple sash, a collar he can't look over, gold wherever there was room.
+static func dress_regent(b, bd: Dictionary) -> void:
+	var white := Color(0.62, 0.61, 0.575)
+	var purple := Color(0.27, 0.06, 0.30)
+	var gold := Color(0.82, 0.64, 0.23)
+	var k := {"cloth": M.CLOTH, "jacket": white, "trousers": Color(0.055, 0.050, 0.085), "glove": Color(0.84, 0.83, 0.80), "palm": Color(0.80, 0.79, 0.76), "guard": white, "bare": true}
+	var leg := Body.trousers(b, bd, k)
+	var t := Body.jacket(b, bd, k, 0.985)
+	Body.sleeves(b, bd, k, false)
+	Body.boots(b, Color(0.022, 0.022, 0.026))
+	Body.hands(b, k)
+	Head.high_collar(b, white.lightened(0.05))
+	for s: float in [1.0, -1.0]:               # a gold stripe down the trousers
+		var from: int = b.v.size()
+		var ix0: Array = b.mark()
+		b.mat(M.METAL, gold, 0.55)
+		b.lods([4, 2], [])
+		along(b, leg, [[0.25, 0.92], [0.25, 0.60], [0.25, 0.27]], 0.022, 0.001, 0.0016, 6)
+		if s < 0.0:
+			flip(b, from, ix0)
+	t.folds = 0.4
+	b.mat(M.METAL, gold, 0.3)                  # cords across his chest, a button at each end
+	for i in 5:
+		var v := 1.380 - i * 0.072
+		b.lods([3, 2], [])
+		along(b, t, [[-0.115 + i * 0.008, v + 0.006], [0.0, v - 0.004], [0.115 - i * 0.008, v + 0.006]], 0.011, 0.001, 0.004, 5)
+		for s: float in [-1.0, 0.0, 1.0]:
+			b.rigid(R.SPINE if v > 1.05 else R.HIPS)
+			b.ball(t.at(s * (0.115 - i * 0.008), v) + t.normal(s * (0.115 - i * 0.008), v) * 0.006, Vector3(0.0085, 0.0085, 0.006), 8, 4)
+	t.folds = 0.3
+	b.mat(M.CLOTH, purple, 0.55, 0.3)          # the sash, from the right shoulder to the left hip, and one very big star on it
+	b.lods([2, 2], [])
+	along(b, t, [[0.0935, 1.430], [0.055, 1.33], [-0.015, 1.20], [-0.10, 1.07], [-0.20, 0.985]], 0.072, 0.004, 0.006, 4)
+	b.rigid(R.SPINE)
+	var st := on(t, -0.060, 1.130, 0.014)
+	b.mat(M.METAL, gold, 0.25)
+	b.lods([2, 1], [])
+	b.turn(st * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), [Vector2(0.0, 0.0), Vector2(0.030, 0.0), Vector2(0.026, 0.005), Vector2(0.010, 0.010), Vector2(0.0, 0.011)], 8)
+	t.folds = 1.0
+	belt(b, t, 0.950, 0.998, gold.darkened(0.15), gold, 0.006)
+	for s: float in [-1.0, 1.0]:               # shoulder pieces like two brushes
+		b.mat(M.METAL, gold, 0.45)
+		b.lods([4, [0, 3, 5]], [])
+		b.rigid(R.SPINE)
+		b.pad(Transform3D(Basis(Vector3(0, 0, 1), Vector3(s, 0, 0), Vector3(0, s, 0)) if s > 0.0 else Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)), Vector3(s * 0.160, 1.474, 0.010)), 0.070, 0.115, 0.014, 0.010)
+		for q in 7:
+			var a := lerpf(-1.1, 1.1, q / 6.0)
+			b.cord(PackedVector3Array([Vector3(s * (0.196 + 0.012 * cos(a)), 1.474, 0.010 + 0.040 * sin(a)), Vector3(s * (0.214 + 0.010 * cos(a)), 1.456, 0.010 + 0.046 * sin(a)), Vector3(s * (0.220 + 0.010 * cos(a)), 1.425, 0.010 + 0.048 * sin(a))]), 0.0042, 5)
+	Head.head(b, Head.REGENT, false, true)
 
 
 ## Scorn himself: a plain black coat to the hip, a black collar up to his chin, no hair, one white eyebrow.

@@ -240,6 +240,33 @@ func _v_villains() -> void:
 	await _shot("villains2")
 
 
+## The six of them hiding, found, tied up and dragged out (villain.gd).
+func _v_captured() -> void:
+	var V: GDScript = load("res://scripts/line/villain.gd")
+	var all := ["regent", "marshal", "falconer", "colonel", "admiral", "scorn"]
+	for q: Array in [["hide_under", 0.9, 0.35], ["cower", 1.1, 0.45], ["caught", 1.5, 0.8], ["hands_up", 1.7, 1.0], ["stand_in", 1.7, 1.0], ["tied", 1.1, 0.25], ["dragged", 1.5, 0.7]]:
+		var l: Array = []
+		for i in 6:
+			var v: Node3D = V.new()
+			add_child(v)
+			v.setup(all[i])
+			v.position = Vector3(i * 1.25 - 3.1, 0, 0)
+			v.rotation.y = PI - 0.75 if i % 2 == 0 else PI + 0.75
+			v.be(q[0])
+			if i == 5 and q[0] == "tied":
+				v.cushion()
+			for k in 70:
+				v.tick(1.0 / 60.0)
+			l.append(v)
+		look(Vector3(0, float(q[1]) + 0.5, 5.0), Vector3(0, q[2], 0), 46)
+		await _shot("cap_" + str(q[0]))
+		look(Vector3(-3.1 + 0.9, float(q[1]), 1.6), Vector3(-2.9, q[2], 0), 44)
+		await _shot("cap_" + str(q[0]) + "_near")
+		for v in l:
+			v.queue_free()
+		await get_tree().process_frame
+
+
 func _v_fly() -> void:
 	for i in 6:
 		put("assault", 0, i, Vector3(-3.4 + i * 1.35, 0, 0), PI - 0.7, {"flying": true}, 0.2 + i * 0.3)

@@ -60,6 +60,10 @@ TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --li
 ANIMALS = {"pip": ("Pip", 2, 2), "bruno": ("Bruno", 3, 3), "matilda": ("Matilda", 9, 3), "carmen": ("Carmen", 8, 2), "lotus": ("Lotus", 10, 3), "snowball": ("Snowball", 12, 2)}
 for k, (who, level, step) in ANIMALS.items():
     TESTS[k] = ["%s with two of you" % who, 110, HOST + " --people=2 --line-level=%d --line-step=%d --farewell --difficulty=%s" % (level, step, "hard" if k == "bruno" else "easy"), [JOIN + " --farewell" + (" --wire-hurt=30" if k == "bruno" else "")], [0]]
+# somebody is caught (arrest.gd): he hides there on both computers, both see it, and then he walks behind you on both
+CAUGHT = {"regent": (3, 5), "marshal": (5, 6), "falconer": (6, 7), "colonel": (8, 5), "admiral": (11, 5), "scorn": (13, 4)}
+for k, (level, step) in CAUGHT.items():
+    TESTS["catch_" + k] = ["%s is caught, with two of you" % k, 300, HOST + " --people=2 --line-level=%d --line-step=%d --farewell --difficulty=easy" % (level, step), [JOIN + " --farewell"], [0]]
 TESTS["crowdfive"] = ["all five seats taken: the fight for the square", 110, HOST + " --people=5 --line-step=4", [JOIN] * 4, [0, 0, 0, 0]]
 QUICK = [t for t in TESTS if t != "full" and not t.startswith(("level", "whole", "hunt", "crowd"))]
 bad = 0
@@ -245,6 +249,10 @@ def run(name, port):
             over += 1
             if over > 6:          # both have seen the end: that's all
                 break
+        if name.startswith("catch_") and all("LINE the arrest is over" in Log(x).text for x in paths):
+            over += 1
+            if over > 10:          # and a while with him behind you
+                break
         if not todo and all(p.poll() is not None for p in procs):
             break
     for p in procs:
@@ -295,6 +303,15 @@ def judge(name, h, f, fs):
         ok("whoever sent %s sees it at work" % who, max(n) >= 1 and max(n) <= 2, "%d and %d times" % tuple(n))          # (not the other one: he's in the middle of something)
         t = [re.findall(r"LINE helped: (.*)", x.text) for x in (h, f)]
         ok("both hear what %s has done" % who, len(t[0]) >= 1 and abs(len(t[0]) - len(t[1])) <= 1, "%d and %d times: %s" % (len(t[0]), len(t[1]), t[1][:2]))
+    if name.startswith("catch_"):
+        who = name[6:]
+        n = [x.count("LINE a scene: %s is caught" % who) for x in (h, f)]
+        ok("both see how he's caught, once", n == [1, 1], "%d and %d times" % tuple(n))
+        t = [[float(v) for v in re.findall(r"LINE the arrest is over after ([\d.]+) s", x.text)] for x in (h, f)]
+        ok("and then the game goes on for both", all(len(a) == 1 and 10.0 < a[0] < 15.0 for a in t), str(t))
+        ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))
+        compare(h, f)
+        things(h, f)
     if name == "driver":
         ok("on with the next step", h.has("STEP 6 ") and any(r["step"] == 6 for r in f.rows.values()))
     if name == "rescue":

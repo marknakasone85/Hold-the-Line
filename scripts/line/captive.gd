@@ -3,7 +3,7 @@ extends Node3D
 ## level 5, Scorn himself at the end. Nobody shoots at him and he can't get lost: far away and out of sight, he catches up.
 
 const Models := preload("res://scripts/line/soldier_model.gd")
-const LOOKS := {"marshal": "marshal", "falconer": "falconer", "colonel": "colonel", "admiral": "admiral", "scorn": "scorn_boss"}
+const LOOKS := {"regent": "regent", "marshal": "marshal_bare", "falconer": "falconer", "colonel": "colonel", "admiral": "admiral", "scorn": "scorn_boss"}
 
 var game: Node
 var who := ""
@@ -15,6 +15,7 @@ var _path := PackedVector3Array()
 var _pi := 0
 var _path_t := -9.0
 var _v := 0.0
+var _goal := Vector3.INF
 var wait_t := 0.0                    # he stands still so long first, looking at you: you want to see him in zip ties
 
 
@@ -41,6 +42,13 @@ func play(_i: int, doing: Dictionary, dt: float, sp: float) -> void:
 	Models.animate_soldier(model, doing, dt)
 
 
+## The mountain is coming down: he runs ahead, faster than any of you, and waits there.
+func run_to(p: Vector3) -> void:
+	_goal = p
+	wait_t = 0.0
+	_path = PackedVector3Array()
+
+
 func board(c: Node3D, at: Vector3) -> void:
 	riding = c
 	seat = at
@@ -65,14 +73,14 @@ func _physics_process(dt: float) -> void:
 		Models.animate_soldier(model, _st, dt)
 		return
 	var b := Basis(Vector3.UP, float(game.me.ctl["yaw"]))
-	var to: Vector3 = me + b * Vector3(1.1, 0, 2.3)
+	var to: Vector3 = _goal if _goal != Vector3.INF else me + b * Vector3(1.1, 0, 2.3)
 	var d := Vector2(to.x - global_position.x, to.z - global_position.z).length()
 	var want := 0.0
 	if d > 40.0 and not game.cam.is_position_in_frustum(global_position + Vector3(0, 1, 0)):
 		global_position = game.level.near(to) if game.level.has_method("near") else to
 		_path = PackedVector3Array()
 	elif d > (0.9 if _v > 0.2 else 2.0):
-		want = clampf(d * 1.6, 1.4, 6.2)
+		want = clampf(d * 1.6, 1.4, 6.2 if _goal == Vector3.INF else 8.0)
 		if game.clock - _path_t > 0.7 or _pi >= _path.size():
 			_path = game.level.path(global_position, to)
 			_path_t = game.clock

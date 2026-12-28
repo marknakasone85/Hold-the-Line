@@ -74,7 +74,7 @@ there: it shows what the host says. Your own soldier moves, looks and shoots at 
     `false` = only to watch (a film, a cloud of dust): not repeated for whoever comes in later. `tell_all()` = only the others.
   * `shared()`: variables the others need for `f_hint()`, `_helper()`, `film()` or `camera()` (also `"troop.bananas"`). `_phase` is
     always shared, and `_t` starts again with every phase.
-  * `fire()`, `captive()`, `carrier()`, `offer_ride()`, `put_us()`, `send_down()` (rope or wire), `thing("heli0", node)` for a machine that
+  * `fire()`, `captive()`, `hide_villain()`, `arrest()`, `carrier()`, `offer_ride()`, `put_us()`, `send_down()` (rope or wire), `thing("heli0", node)` for a machine that
     `_set_up` makes: they look after the others by themselves. In `_set_up()` and `_ride()` nothing by chance: they run everywhere.
   * In `_animal_key()` and `_used()`: `by()` is who pressed, `game.eyes_of(by())` where he looks. `our_packs()`, `set_off_all()`,
     `nearest_of_us(p)`, `game.held("safe")`, `game.note_for(uid, text)`, `game.sound(key, p)` (heard everywhere, outside the mission's talk).

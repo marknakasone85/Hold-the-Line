@@ -15,6 +15,7 @@ var _gens := [true, true]
 var _snow_slide: Node3D
 var _door_shut := true
 var _dish_up := true
+var _got_him := false              # the Regent
 var _caught := 0                   # how often the avalanche was faster than you
 var _legs := [false, false]
 var _way := PackedVector3Array()
@@ -175,9 +176,12 @@ func _step(n: int) -> void:
 			hint = "He's locked himself in the office, with a safe and no plan."
 			aim = _spot("safe")
 			aim_name = "Office"
-			tasks = [["Crack the safe", false, "hold E there for ten seconds"], ["Take the Regent with you", false, ""]]
+			tasks = [["Crack the safe", false, "hold E there for ten seconds"], ["Get the Regent", false, "somebody's boots are sticking out from under that desk"]]
 			game.uses.append({"id": "safe", "pos": _spot("safe"), "r": 2.6, "text": "Hold E: crack the safe", "secs": 10.0, "mark": "Safe", "job": "hold E there"})
-			say("engineer", "He's hiding under the desk. I can see his boots.", "e1", _spot("safe"))
+			var hid := hiding_place(_spot("safe"))
+			hide_villain("regent", hid[0], hid[1], hid[2])
+			game.uses.append({"id": "regent", "pos": (hid[0] as Vector3) + Vector3(0, 0.6, 0), "r": 2.6, "text": "Hold E: get him out of there", "secs": 0.8, "mark": "Somebody's boots", "job": "hold E there"})
+			say("engineer", "He's hiding under the desk. I can see his boots.", "e1", hid[0])
 		6:
 			_check = _near(_spot("plateau") + Vector3(0, 0, 6))
 			title = "Take the plateau"
@@ -217,6 +221,8 @@ func _skipped(n: int) -> void:
 		_open_door()
 	if n >= 6:
 		_gens = [false, false]
+		_got_him = true
+		captive("regent", _near(_spot("plateau") + Vector3(1, 0, 6)))
 	if n >= 8:
 		_legs = [true, true]
 		_drop_dish()
@@ -300,11 +306,31 @@ func _used(u: Dictionary) -> void:
 		game.hud.banner("Generator off!", "One more." if _gens.has(true) else "Next: the Regent.")
 	elif id == "safe":
 		game.uses.erase(u)
+		tasks[0][1] = true
 		game.bank.play("door/metal_open", _spot("safe"), 4.0)
 		say("medic", "A bill for one radar. Paid in advance, and the stamp again: black circle, one line.", "e3")
+		_both()
+	elif id == "regent":
+		game.uses.erase(u)
+		tasks[1][1] = true
+		arrest("regent", func() -> void:
+			game.hud.banner("You have the Regent!", "Now the dish. Up the stairs to the plateau." if tasks[0][1] else "Now his safe.")
+			_got_him = true
+			_both())
+
+
+## The paper from the safe and the man from under the desk: on to the dish.
+func _both() -> void:
+	if step != 5:
+		return
+	if tasks[0][1] and _got_him:
 		say("hq", "So the Regent isn't in charge. Bring him along, zip ties and all. And get rid of that dish.", "e4", _spot("plateau"), 0.7)
-		game.hud.banner("You have the Regent!", "Now the dish. Up the stairs to the plateau.")
 		_begin(6)
+	elif tasks[0][1]:
+		for u in game.uses:
+			if str(u["id"]) == "regent":
+				aim = u["pos"]
+				aim_name = "Somebody's boots"
 
 
 func _blast(p: Vector3, r: float, who: Node) -> void:
@@ -353,6 +379,9 @@ func _start_slide() -> void:
 	all_do("_snow_comes", [y0, game.plan_of(_spot("cabin")).y - 14.0, float(z[0]) - 20.0, fast])
 	say("sniper", "Uh. The mountain is moving.", "h1", Vector3.INF, 1.0)
 	say("medic", "RUN!", "h2", Vector3.INF, 1.0)
+	if is_instance_valid(prisoner):          # he's faster than any of you, with his hands tied
+		prisoner.run_to(_near(_spot("cabin")))
+		say("heavy", "Look at the Regent! I've never seen anybody run like that!", "h3")
 
 
 func _snow_comes(from: float, to: float, wide: float, fast: float) -> void:
@@ -498,6 +527,10 @@ func _auto() -> Vector3:
 					return (u["pos"] as Vector3) - Vector3(0, 0.8, 0)
 			return _spot("control")
 		5:
+			if tasks[0][1]:
+				for u in game.uses:
+					if str(u["id"]) == "regent":
+						return _near((u["pos"] as Vector3) - Vector3(0, 0.6, 0))
 			return _spot("safe")
 		6:
 			return _spot("plateau")

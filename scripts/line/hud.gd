@@ -332,6 +332,8 @@ func _paint() -> void:
 		map.shrink()
 		if game.mission.has_method("paint_film"):          # a monster hunt
 			game.mission.paint_film(self, sz)
+		if game.mission.in_scene():               # it has its own words
+			return
 		if not game.mission.film():
 			helper.paint_film(sz)
 		_paint_subtitles(sz)

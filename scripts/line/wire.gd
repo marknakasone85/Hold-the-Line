@@ -53,7 +53,7 @@ const WOKE := 2048                 # nothing was sent about this one for a momen
 const KINDS := ["rocket", "grenade", "shell40"]
 const BASE := ["title", "hint", "aim", "aim_name", "progress", "progress_text", "counter", "tasks", "crates", "gates", "animal_state", "animal_name", "animal_kind", "helped", "charges",
 	"animal_does", "animal_always", "_animal_flies", "auto_runs", "_check", "_phase", "_wave", "_hold"]
-const MISSION_MAY := ["fire", "put_animal", "_ammo_box", "carrier", "thing_does", "captive", "_job_film", "_helper_says", "_bombs_lie", "_bombs_gone"]
+const MISSION_MAY := ["fire", "put_animal", "_ammo_box", "carrier", "thing_does", "captive", "_hides", "_unhide", "_arrest", "_job_film", "_helper_says", "_bombs_lie", "_bombs_gone"]
 const V3 := TYPE_VECTOR3
 const F := TYPE_FLOAT
 const I := TYPE_INT

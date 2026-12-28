@@ -311,6 +311,7 @@ const BOSS := {"name": "boss", "skin": Color(0.80, 0.64, 0.56), "hair": Color(0.
 const FALCONER := {"name": "falconer", "skin": Color(0.74, 0.54, 0.42), "hair": Color(0.30, 0.20, 0.12), "iris": Color(0.36, 0.30, 0.14), "w": 0.94, "jaw": 0.93, "chin": 0.3, "nose": 1.32, "nw": 0.88, "lips": 0.7, "brow": 1.2, "age": 0.6, "f": false, "cut": "short", "beard": 0.3, "mo": 0.0, "smile": -0.2, "tall": 1.02, "body": "s"}
 const COLONEL := {"name": "colonel", "skin": Color(0.70, 0.50, 0.36), "hair": Color(0.56, 0.54, 0.51), "iris": Color(0.22, 0.14, 0.08), "w": 1.06, "jaw": 1.04, "chin": 0.2, "nose": 1.18, "nw": 1.15, "lips": 0.9, "brow": 1.4, "age": 1.0, "f": false, "cut": "short", "beard": 1.0, "mo": 1.25, "smile": 0.0, "tall": 0.97, "body": "b"}
 
+const REGENT := {"name": "regent", "skin": Color(0.84, 0.67, 0.58), "hair": Color(0.055, 0.045, 0.045), "iris": Color(0.34, 0.44, 0.52), "w": 0.93, "jaw": 0.88, "chin": -0.25, "nose": 1.38, "nw": 0.80, "lips": 0.75, "brow": 0.8, "age": 0.6, "f": false, "cut": "short", "beard": 0.0, "mo": 0.55, "smile": -0.45, "lids": 0.80, "tall": 0.96, "body": "s"}
 const ADMIRAL := {"name": "admiral", "skin": Color(0.72, 0.53, 0.43), "hair": Color(0.80, 0.79, 0.76), "iris": Color(0.26, 0.34, 0.42), "w": 1.02, "jaw": 1.06, "chin": 0.5, "nose": 1.22, "nw": 1.05, "lips": 0.7, "brow": 1.5, "age": 1.0, "f": false, "cut": "short", "beard": 0.0, "mo": 1.5, "smile": -0.25, "tall": 1.0, "body": "b"}
 
 

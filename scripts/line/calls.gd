@@ -57,6 +57,16 @@ func _exit_tree() -> void:
 		DisplayServer.tts_stop()
 
 
+## Whoever is talking stops: something is said now that can't wait.
+func hush() -> void:
+	if _talking and _spoke:
+		DisplayServer.tts_stop()
+	_talking = false
+	_noise.stop()
+	_gap = 0.0
+	_queue = _queue.filter(func(q): return not q["mine"])
+
+
 ## Wi-Fi, a friend's computer: the host's radio said this just now.
 func hear(who: String, text: String, pri: int, at: Vector3, urge: float) -> void:
 	say(who, text, maxi(2, pri), "", 0.0, at, Callable(), urge)
@@ -108,8 +118,15 @@ func _process(dt: float) -> void:
 			_talking = false
 			_noise.stop()
 			_gap = 0.35
-	if not _talking and _gap <= 0.0 and not _queue.is_empty():
-		var q: Dictionary = _queue.pop_front()
+	var next := 0 if not _queue.is_empty() else -1
+	if next == 0 and is_instance_valid(game.mission) and game.mission.in_scene():          # while somebody is being caught, only what's said there
+		next = -1
+		for i in _queue.size():
+			if _queue[i]["mine"]:
+				next = i
+				break
+	if not _talking and _gap <= 0.0 and next >= 0:
+		var q: Dictionary = _queue.pop_at(next)
 		var ok: bool = game.clock < float(q["until"])
 		if ok and (q["check"] as Callable).is_valid():
 			ok = bool((q["check"] as Callable).call())

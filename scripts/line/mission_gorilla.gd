@@ -16,6 +16,7 @@ var _in_hand: Node3D
 var _hat: Node3D
 var _ring := 0
 var _marshal: Node3D
+var _got_him := false              # he's yours, and everybody has seen it
 var _ape_t := 0.0                 # the test player's F
 var _boom_once := false
 
@@ -122,6 +123,8 @@ func _step(n: int) -> void:
 			_guards("keep", ["e_storm", "e_armor"])
 			game.uses.append({"id": "safe", "pos": _spot("safe"), "r": 2.4, "text": "Hold E: crack the safe", "secs": 10.0, "mark": "Safe", "job": "hold E there"})
 			game.uses.append({"id": "cupboard", "pos": _spot("cupboard"), "r": 2.2, "text": "Hold E: open the cupboard", "secs": 0.8})
+			if level.spots.get("cupboard_in", null) is Vector3:
+				hide_villain("marshal", level.spots["cupboard_in"], level.spots["cupboard_look"], "stand_in")
 			_sit_tumbo()
 			say("hq", "The Marshal's in the keep. He was shouting orders a minute ago. Now he's very quiet.", "e1", _spot("safe"))
 
@@ -491,15 +494,7 @@ func _sit_tumbo() -> void:
 
 ## The Marshal's hat looks good on him.
 func _beret() -> void:
-	var head := (troop.ape(0)["node"] as Node3D).find_child("Hat", true, false)
-	if head:
-		var red := StandardMaterial3D.new()
-		red.albedo_color = Color(0.48, 0.07, 0.08)
-		red.roughness = 0.9
-		var beret := SphereMesh.new()
-		beret.radius = 0.19
-		beret.height = 0.15
-		head.add_child(_part(beret, red, Vector3(0.03, 0.03, 0), Vector3(0, 0, -0.22)))
+	Villain.beret_on(troop.ape(0)["node"])
 
 
 func _used(u: Dictionary) -> void:
@@ -521,10 +516,11 @@ func _used(u: Dictionary) -> void:
 			game.uses.erase(u)
 			tasks[1][1] = true
 			game.bank.play("door/wood_slam", _spot("cupboard"), 4.0)
-			_out_he_comes()
-			game.hud.banner("You found the Marshal!", "He was hiding from Tumbo, who is sitting in his chair. In his hat.")
-			say("heavy", "He wants to surrender. To us. Not to the gorilla.", "k3", _spot("cupboard"), 0.6)
-			_both()
+			act("open_cupboard", [true])
+			arrest("marshal", func() -> void:
+				game.hud.banner("You found the Marshal!", "He was hiding from Tumbo, who is sitting in his chair. In his hat.")
+				_got_him = true
+				_both())
 
 
 ## Your hand with the banana in it.
@@ -535,7 +531,7 @@ func _offers(who: int) -> void:
 
 
 func _both() -> void:
-	if not (tasks[0][1] and tasks[1][1]) or _phase == 2:
+	if not (tasks[0][1] and _got_him) or _phase == 2:
 		return
 	_phase = 2
 	_t = 0.0
@@ -548,11 +544,6 @@ func _both() -> void:
 	troop.ape(0)["st"]["sit"] = false
 	troop.rest_t = 0.0
 	say("hq", "That's the Marshal and his papers. Bring them both down to the river.", "k4", _spot("landing"))
-
-
-## The Marshal walks along behind you, very politely.
-func _out_he_comes() -> void:
-	_marshal = captive("marshal", _by(_spot("cupboard")))
 
 
 func _keep(me: Vector3) -> void:

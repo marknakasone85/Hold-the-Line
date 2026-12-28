@@ -370,6 +370,7 @@ static func _draw(h, nm: String, r: Dictionary) -> void:
 			h.ib(0.8, 0.75, 0.77, 1.1, 1.0, 0.95, Kit.C(Kit.METAL, 0.10, 0.10, 0.10))
 			_chair(h, 0.75, 0.25, 0)
 			h.isol(0, 0.55, 1.5, 1.3, 0.77, "wood", true)
+			h.desks.append([_at(h, 0.93, 1.20, 0.0), (_at(h, 0.93, 0.0, 0.0) - _at(h, 0.93, 1.0, 0.0)).normalized(), "hide_under"])
 		"files":
 			h.ib(0, 0, 0, 0.94, 0.48, 1.32, Kit.C(Kit.METAL, 0.30, 0.33, 0.28))
 			for q in 4:

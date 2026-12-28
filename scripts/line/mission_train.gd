@@ -132,7 +132,9 @@ func _step(n: int) -> void:
 			aim_name = "Map table"
 			_guards("command", ["e_armor", "e_storm", "e_armor", "e_rifle"])
 			game.uses.append({"id": "map", "pos": _spot("map"), "r": 2.4, "text": "Hold E: take the map", "secs": 4.0, "mark": "Map table", "job": "hold E there"})
-			game.uses.append({"id": "desk", "pos": _spot("desk"), "r": 2.2, "text": "Hold E: look under the desk", "secs": 0.8})
+			var hid := hiding_place(_spot("desk"))
+			hide_villain("admiral", hid[0], hid[1], hid[2])
+			game.uses.append({"id": "desk", "pos": (hid[0] as Vector3) + Vector3(0, 0.6, 0), "r": 2.6, "text": "Hold E: look under the desk", "secs": 0.8})
 		6:
 			_check = _spot("engine")
 			title = "Stop the train on the bridge"
@@ -358,11 +360,10 @@ func _used(u: Dictionary) -> void:
 			_both()
 		"desk":
 			game.uses.erase(u)
-			_said["got_admiral"] = true
-			_admiral = captive("admiral", _spot("desk"))
-			game.hud.banner("You found the Admiral!", "Under his own desk. With a cushion.")
-			say("heavy", "Permission to come aboard. ...Out. Permission to come OUT.", "e4", _spot("desk"))
-			_both()
+			arrest("admiral", func() -> void:
+				_said["got_admiral"] = true
+				game.hud.banner("You found the Admiral!", "Under his own desk. With a cushion.")
+				_both())
 		"brake":
 			game.uses.erase(u)
 			_phase = 1

@@ -216,6 +216,7 @@ func _mine_piece(nm_: String) -> void:
 				ib(s, 0.05, 0.46, s + 0.08, 0.6, 0.68, Kit.C(Kit.WOOD, 0.30, 0.16, 0.08))
 			isol(0.0, 0.8, 2.4, 1.95, 0.82, "wood", true)
 			isol(0.82, 0.0, 1.58, 0.62, 1.4, "wood")
+			desks.append([_at(0.42, 0.44, 0.0), (_at(0.42, 1.0, 0.0) - _at(0.42, 0.0, 0.0)).normalized(), "duck"])          # beside his chair: from the door you see his hat
 		"mapboard":                                                # plans of the pit, ring in ring
 			ib(0, 0, 0.75, 2.4, 0.03, 2.25, OAK_, 0)
 			ib(0.06, 0.03, 0.81, 2.34, 0.035, 2.19, Kit.C(Kit.PLAIN, 0.60, 0.55, 0.42), 0)

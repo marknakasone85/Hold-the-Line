@@ -37,6 +37,9 @@ Thirteen places, each with its own trick, its own weather, and its own animal wh
 </tr>
 </table>
 
+**And the bad ones get caught.** The Regent is under his desk, the Marshal is in a cupboard, and one of the parcels in the Falconer's office is
+wearing boots. Find them, tie them up, and take them with you. Alive, and complaining all the way.
+
 **The animals always come home.** Barnaby the donkey carries the charges, Peanut the rat finds the mines, Bruno the dog digs people out of the
 snow, Tumbo and his family take walls apart, Matilda the kangaroo kicks soldiers over, Carmen the llama spits. Each one shows you what it can do the
 first time it helps. They can't be hurt, they each get a medal, and afterwards they live in your team room.

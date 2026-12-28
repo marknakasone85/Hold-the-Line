@@ -333,13 +333,23 @@ func film() -> bool:
 	return false
 
 
+## Space, while you're watching a level's own scene. (An arrest hears it by itself, but not in its first half second.)
+func skip_scene() -> void:
+	pass
+
+
+## Somebody is being caught (arrest.gd). It skips itself, and shows its own words.
+func in_scene() -> bool:
+	return is_instance_valid(farewell) and not done
+
+
 ## Is the camera somewhere else, for the level's own scene or for the animal's (helper.gd)? And do your keys rest?
 func watching() -> bool:
-	return film() or game.hud.helper.filming()
+	return in_scene() or film() or game.hud.helper.filming()
 
 
 func resting() -> bool:
-	return frozen() or game.hud.helper.filming()
+	return in_scene() or frozen() or game.hud.helper.filming()
 
 
 ## What F would do right now, with what you're looking at, in the middle of the screen ("" = nothing).
@@ -602,11 +612,90 @@ func captive(who: String, p: Vector3, wait := 0.0) -> Node3D:
 	game.add_child(c)
 	c.setup(game, who, p)
 	c.wait_t = wait
+	villain = who
+	prisoner = c
 	if "_" + who in self:            # (_marshal, _colonel...: the goodbye asks for them)
 		set("_" + who, c)
 	if game.wire:
 		game.wire.cast("captive_" + who, c)
 	return c
+
+
+# ---------------------------------------------------------------- the six with a face: hiding, caught, tied up (villain.gd, arrest.gd)
+const Villain := preload("res://scripts/line/villain.gd")
+const Arrest := preload("res://scripts/line/arrest.gd")
+var villain := ""                  # who was caught here: he's in the last picture, too
+var hideout: Node3D                # he, where he hides
+var prisoner: Node3D               # he, walking behind you (captive.gd)
+var _hid_how := ""
+
+
+## He's really there: under a desk, in a cupboard... `look`: which way he faces. how: villain.gd hide_in.
+func hide_villain(who: String, p: Vector3, look: Vector3, how: String) -> void:
+	all_do("_hides", [who, p, atan2(-look.x, -look.z), how])
+
+
+func _hides(who: String, p: Vector3, yaw: float, how: String) -> void:
+	_unhide()
+	hideout = Villain.new()
+	game.add_child(hideout)
+	hideout.setup(who)
+	hideout.global_position = p
+	hideout.rotation.y = yaw
+	hideout.hide_in(how)
+	hideout.settle()
+	hideout.alive = true
+	_hid_how = how
+
+
+func _unhide() -> void:
+	if is_instance_valid(hideout):
+		hideout.queue_free()
+	hideout = null
+
+
+## An office desk near `p` with somebody under it, or beside `p` under a blanket if there's none: [place, which way he looks, how].
+func hiding_place(p: Vector3, how := "") -> Array:
+	var best := []
+	for d: Array in level.spots.get("desks", []):
+		if absf((d[0] as Vector3).y - p.y) < 1.0 and (best.is_empty() or (d[0] as Vector3).distance_to(p) < (best[0] as Vector3).distance_to(p)):
+			best = d
+	if best.is_empty() or how == "blanket":
+		return Arrest.nook(game, p) + ["blanket"]
+	return best
+
+
+## You've found him: everybody sees how he's tied up and dragged out, then he's yours, and `then` is what comes next on the radio.
+## (With friends every computer plays it by itself. The test player doesn't watch, unless --farewell.)
+func arrest(who: String, then := Callable(), where := Vector3.INF) -> void:
+	var p: Vector3 = hideout.global_position if is_instance_valid(hideout) else (where if where != Vector3.INF else by().global_position)
+	var yaw: float = hideout.rotation.y if is_instance_valid(hideout) else 0.0
+	var how := _hid_how if is_instance_valid(hideout) else ""
+	var s: Array = Arrest.stage(game, p)
+	for u in game.people() + game.squad():
+		game.safe_until[u.uid] = game.clock + Arrest.LENGTH + 2.0
+	all_do("_unhide")
+	all_do("_arrest", [who, how, p, yaw, s[0], s[1], str(by().kit_id)], false)
+	captive(who, s[0])
+	if is_instance_valid(farewell):
+		await farewell.finished
+	if then.is_valid() and not done:
+		then.call()
+
+
+func _arrest(who: String, how: String, p: Vector3, yaw: float, stage: Vector3, out: Vector3, kit: String) -> void:
+	if game.me == null or done or game.auto and not Settings.has_arg("farewell") or is_instance_valid(farewell):
+		return
+	var f: Node3D = Arrest.new()
+	farewell = f
+	game.add_child(f)
+	f.show_it(game, who, how, p, yaw, stage, out, kit)
+	await f.finished
+	if farewell == f:
+		farewell = null
+	for u in [game.me] + game.squad():          # a moment to look round
+		if is_instance_valid(u):
+			game.safe_until[u.uid] = maxf(float(game.safe_until.get(u.uid, -1.0)), game.clock + 2.0)
 
 
 # ---------------------------------------------------------------- a wire to slide down
@@ -1807,6 +1896,9 @@ func goodbye_scene() -> String:
 
 
 func _finish() -> void:
+	if is_instance_valid(farewell):          # (nobody can be that quick, but still)
+		farewell._end()
+		farewell = null
 	if game.wire:
 		game.wire.finish()
 	done = true

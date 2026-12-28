@@ -357,7 +357,6 @@ func _used(u: Dictionary) -> void:
 		return
 	game.uses.erase(u)
 	_catch(true)
-	_begin(5)
 
 
 ## Magnus Scorn, before you catch him. Every computer has its own one: he turns to whoever is nearest.
@@ -404,13 +403,15 @@ func _catch(loud: bool) -> void:
 	if is_instance_valid(_boss):
 		_boss.queue_free()
 		_boss = null
-	_scorn = captive("scorn", _by(_spot("scorn")), 5.0 if loud else 0.0)          # there he stands, in zip ties
 	if not loud:
+		_scorn = captive("scorn", _by(_spot("scorn")))
 		return
-	game.bank.play("reload/pistol", _spot("scorn"), 6.0, 0.7)
+	arrest("scorn", _caught_him, _spot("scorn"))
+
+
+func _caught_him() -> void:
+	_begin(5)
 	game.hud.banner("You have Magnus Scorn!", "Alive, and in zip ties. Now get him out of here.")
-	game.calls.say("Scorn", "You took five kings. Kings are cheap. I have an army.", 5, "", 0.0, _spot("scorn"))
-	say("heavy", "Five kings, one bald man. Good day at work.", "s2")
 	say("hq", "I don't believe it. All call signs: get him to the landing pad. Your ride is coming.", "s3", _spot("pad"), 0.7)
 
 

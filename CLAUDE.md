@@ -227,6 +227,13 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   A level finished for the first time goes on to the next unfinished one, an old one played again simply to the one after it, with friends always to the one after it. Quick battles have their own map
   (`line_map`): they used to move you about in the story. `settle()` moves saves from before 1.0.6 on, once. Tests: `campaign_clicks.gd --part=new|old|end|hunt` (real clicks), `wifi_clicks.sh ... --way=room|lobby`,
   pictures `campaign_show.gd`.
+- **The six with a face are really caught** (2026-12-29, the owner: "you hold E to capture the X, but then nothing is shown, it should be the character there hiding... then scene of team detaining them as
+  they are dragged out... when the mission ends... the person captured hog tied on the ground"): `villain.gd` (one of them as somebody to look at: poses hide_under, huddle under a blanket, duck, stand_in,
+  caught, hands_up, tied, dragged in `soldier_move.gd POSES`), `mission_base.hide_villain / hiding_place / arrest`, the scene `arrest.gd` (13 s, everybody sees it, Space skips, nobody can hurt you, the radio
+  waits), then `captive.gd` walks behind you as before, and `farewell.gd` / `finale.gd` have him tied up in front of everybody (`mission.villain`). Regent: under his desk (level 3, he had no body before),
+  Marshal: cupboard, bareheaded because Tumbo has his hat (5), Falconer: under a blanket (6), Colonel: behind his desk (8), Admiral: under his desk (11), Scorn: his control room (13).
+  On level 3 the Regent outruns the avalanche. FAMILY: the same, with a cushion under his chin. In a mission: hide him when the step begins, `arrest(who, then)` in `_used`, and only go on in `then`.
+  Tests: `scripts/dev/capture_show.gd` (real keys, pictures), `wire_check.sh catch_regent catch_marshal catch_falconer catch_colonel catch_admiral catch_scorn`.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

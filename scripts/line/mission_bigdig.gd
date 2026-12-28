@@ -12,6 +12,7 @@ var _spit_t := 0.0
 var _spits := 0.0                 # she's at it now
 var _wet := {}                    # who got some
 var _colonel: Node3D
+var _got_him := false
 
 
 func shared() -> Array:
@@ -125,7 +126,10 @@ func _step(n: int) -> void:
 			_check = _by(_spot("bottom"))
 			title = "Get the Colonel"
 			hint = "His office hangs on the wall of the pit. Up the stairs."
-			tasks = [["Get into the office", false, "stairs on the outside"], ["Crack the safe", false, "hold E there for ten seconds"], ["Get to the helicopter", false, ""]]
+			tasks = [["Get into the office", false, "stairs on the outside"], ["Crack the safe", false, "hold E there for ten seconds"], ["Find the Colonel", false, "there's a straw hat behind that desk"], ["Get to the helicopter", false, ""]]
+			var hid := hiding_place(_spot("safe"))
+			hide_villain("colonel", hid[0], hid[1], hid[2])
+			game.uses.append({"id": "colonel", "pos": (hid[0] as Vector3) + Vector3(0, 0.6, 0), "r": 2.8, "text": "Hold E: look behind the desk", "secs": 0.8, "mark": "A straw hat", "job": "hold E there"})
 			aim = _spot("safe")
 			aim_name = "Office"
 			_houses("office", 4, _spot("bottom"), ["e_rifle", "e_storm", "e_armor", "e_sniper"])
@@ -397,17 +401,38 @@ func _office(me: Vector3) -> void:
 
 
 func _used(u: Dictionary) -> void:
-	if str(u["id"]) != "safe":
+	match str(u["id"]):
+		"safe":
+			game.uses.erase(u)
+			tasks[1][1] = true
+			game.bank.play("door/metal_open", _spot("safe"), 4.0)
+			say("engineer", "Crates. Hundreds of them. All for an island that isn't on any map.", "e3")
+			_both()
+		"colonel":
+			game.uses.erase(u)
+			tasks[2][1] = true
+			arrest("colonel", func() -> void:
+				_got_him = true
+				game.hud.banner("You have the Colonel!", "Carmen has been looking for him, too.")
+				_both())
+
+
+## His papers and himself: up and away.
+func _both() -> void:
+	if _phase == 3:
 		return
-	game.uses.erase(u)
+	if not tasks[1][1]:
+		return
+	if not _got_him:
+		for u in game.uses:
+			if str(u["id"]) == "colonel":
+				aim = u["pos"]
+				aim_name = "A straw hat"
+		return
 	_phase = 3
 	_t = 0.0
-	tasks = [["Get into the office", true, ""], ["Crack the safe", true, ""], ["Get to the helicopter", false, "follow the dots on the map"]]
-	game.bank.play("door/metal_open", _spot("safe"), 4.0)
-	_colonel = captive("colonel", _by(_spot("safe"), Vector3(1.5, 0, 1.0)))
-	game.hud.banner("You have the Colonel!", "Carmen spat on his hat. Get him to the helicopter.")
-	say("engineer", "Crates. Hundreds of them. All for an island that isn't on any map.", "e3")
-	say("hq", "Then we'll have to draw it. Bring him up, all call signs.", "e4")
+	tasks = [["Get into the office", true, ""], ["Crack the safe", true, ""], ["Find the Colonel", true, ""], ["Get to the helicopter", false, "follow the dots on the map"]]
+	say("hq", "An island. Then we'll have to draw it. Bring him up, all call signs.", "e4")
 	title = "Get to the helicopter"
 	hint = "It's landing on the terrace outside."
 	aim = _spot("exit")
@@ -431,5 +456,9 @@ func _auto() -> Vector3:
 		4:
 			return _auto_bombs(_by(_spot("bottom")), _spot("bottom"))
 		5:
+			if _phase != 3 and tasks[1][1]:
+				for u in game.uses:
+					if str(u["id"]) == "colonel":
+						return _by((u["pos"] as Vector3) - Vector3(0, 0.6, 0))
 			return _spot("exit") if _phase == 3 else _spot("safe")
 	return Vector3.INF

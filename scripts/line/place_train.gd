@@ -152,6 +152,7 @@ func _commit() -> void:
 			_out.walls.append([b[0], b[1], 0.0])
 		_out.posts.append_array(w.posts)
 		_out.cover_boxes.append_array(w.covers)
+		_desks.append_array(w.desks)
 	super._commit()
 
 
@@ -665,7 +666,11 @@ func _spot(v: Variant) -> Variant:
 	return super._spot(v)
 
 
+var _desks: Array = []
+
+
 func _own_spots() -> void:
+	spots["desks"] = _desks
 	# the sledge keeps to the road all the way: many points, each on the snow
 	var r: Dictionary = (_g as OwnGround)._ridge
 	var way := []

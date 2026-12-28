@@ -104,6 +104,14 @@ class Rig extends RefCounted:
 	var gun_from := Transform3D.IDENTITY
 	var gun_free := 0.0
 	var lift := -1.0                    # how much higher he has to lie than the key pose says
+	# somebody who hides, gives up or lies there tied up (_act)
+	var act := ""
+	var act_t := 0.0
+	var act_from: Array[Quaternion] = []
+	var act_hip := Vector3.ZERO
+	var act_grip := Vector2.ZERO
+	var grab := [Vector3.INF, Vector3.INF]      # what his left and his right hand hold on to while he walks (his own space)
+	var gb := [0.0, 0.0]
 
 
 static var _bind_arm: Array[Quaternion] = []
@@ -213,6 +221,8 @@ static func _grip(a: Rig, left: float, right: float) -> void:
 
 
 # ================================================================= the moment to moment
+## pose (with pose_secs): hide_under, cower, huddle, duck, caught, hands_up, stand_in, tied, dragged: see POSES; it stays until there's none in st.
+## grab_l, grab_r: a point in his own space that his left or right hand holds on to (needs slung), also while he walks.
 ## st (everything may be missing): speed (m/s), move (x right, y forward), aim_pitch (up +), aim (0 gun lowered .. 1 at
 ## the shoulder), sprint, crouch 0..1, air, firing, reload 0..1, throw 0..1, hurt 0..1, help, downed, dead, gentle,
 ## weapon, seed.
@@ -220,6 +230,13 @@ static func _grip(a: Rig, left: float, right: float) -> void:
 ## pet_at (a point in his own space, right in front of him: his right hand strokes it), wave, salute, look_at (a point in
 ## his own space: head and eyes go there). pet, wave, salute and kneel put the gun on his back by themselves.
 static func animate(a: Rig, st: Dictionary, dt: float) -> void:
+	if st.has("pose"):
+		_act(a, str(st["pose"]), dt, float(st.get("pose_secs", 0.45)))
+		return
+	if a.act != "":
+		a.act = ""
+		a.calm = false
+		a.owed = 0.0
 	var dead: bool = st.get("dead", false)
 	var down: bool = not dead and bool(st.get("downed", false))
 	if dead or down or a.clip_w > 0.0:
@@ -699,6 +716,11 @@ static func _quiet(a: Rig, st: Dictionary, dt: float, busy: bool, walking: bool)
 	a.lk = move_toward(a.lk, 1.0 if see else 0.0, dt / 0.55)
 	if a.lk <= 0.0:
 		_gaze(a, Vector2.ZERO)
+	for i in 2:
+		var g: Vector3 = st.get("grab_l" if i == 0 else "grab_r", Vector3.INF)
+		if g != Vector3.INF:
+			a.grab[i] = g / a.size
+		a.gb[i] = move_toward(a.gb[i], 1.0 if g != Vector3.INF and ok else 0.0, dt / 0.35)
 
 
 ## Head and eyes towards look_dir: the head does most of it, as far as a neck goes, the eyes the rest.
@@ -881,6 +903,19 @@ static func _loose(a: Rig, fr: float, kn: float, pw: float, sl: float, wave: flo
 				h.origin += on * Vector3(0.14, 0.0, -0.02) * sin(PI * g)
 				pole = POLE_R.lerp(pole, g)
 				open_r *= g
+		var gb: float = a.gb[0 if left else 1]
+		if gb > 0.0:                         # he has hold of somebody
+			gb = _soft(gb)
+			var at: Vector3 = a.grab[0 if left else 1]
+			var from := chest * R.shoulder(s)
+			var f := (at - from).normalized()
+			var e := Transform3D(_palm(f + Vector3(0, -0.15, 0), Vector3(-0.5 * s, -0.8, 0.0) if absf(f.y) < 0.75 else Vector3(-s, 0, 0), left), at - f * 0.075)
+			h = h.interpolate_with(inv * e, gb)
+			pole = pole.lerp(inv.basis * Vector3(0.7 * s, -0.5, 0.6), gb)
+			if left:
+				open_l = lerpf(open_l, 0.30, gb)
+			else:
+				open_r = lerpf(open_r, 0.30, gb)
 		_reach(a, left, h, pole)
 	_grip(a, open_l, open_r)
 	a.free_l = true                          # (when the gun comes back, the hands go on it afresh)
@@ -1003,6 +1038,42 @@ const POSES := {
 	"left": {"hp": Vector3(-0.04, 0.165, 0.10), "hr": Vector3(-0.10, 0.0, 1.44), "s": Vector3(-0.22, 0.0, 1.36), "n": Vector3(-0.50, 0.0, 1.48),
 		"r": [Vector3(0.44, 0.085, -0.36), 0.2, 0.0, Vector3(0.0, -0.05, -1)], "l": [Vector3(0.70, 0.070, 0.10), 0.6, 0.0, Vector3(0.1, 0.0, -1)],
 		"ar": [Vector3(-0.30, 0.055, -0.40), Vector3(-0.25, -0.15, -0.75), Vector3(0.4, 0.8, -0.6), 0.9], "al": [Vector3(-0.86, 0.050, -0.34), Vector3(-0.75, -0.02, -0.50), Vector3(-0.6, 0.0, 0.8), 0.5], "over": 1.0},
+	# ---- somebody who hides, and what comes of it (captive.gd, arrest.gd). nk: the head, from the chest; flat: the feet just hang on
+	# on his knees and elbows under something low, hands over his head: he can't see you, so you can't see him
+	"hide_under": {"hp": Vector3(0.0, 0.300, 0.24), "hr": Vector3(-1.30, 0.0, 0.0), "s": Vector3(-1.70, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(-0.30, 0.0, 0.0), "flat": true,
+		"l": [Vector3(-0.12, 0.075, 0.270), 1.3, 0.05, Vector3(-0.15, -0.6, -1.0)], "r": [Vector3(0.12, 0.075, 0.270), 1.3, -0.05, Vector3(0.15, -0.6, -1.0)],
+		"al": [Vector3(-0.075, 0.420, -0.440), Vector3(0.55, 0.05, 0.6), Vector3(-0.9, -0.9, -0.5), 0.8], "ar": [Vector3(0.075, 0.430, -0.455), Vector3(-0.55, 0.05, 0.6), Vector3(0.9, -0.9, -0.5), 0.8]},
+	# sitting, knees up to his chin, both arms over his head
+	"cower": {"hp": Vector3(0.0, 0.125, 0.12), "hr": Vector3(-0.10, 0.0, 0.0), "s": Vector3(-0.78, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(-0.38, 0.0, 0.0),
+		"l": [Vector3(-0.105, 0.082, -0.270), 0.0, 0.10, Vector3(-0.15, 1, -0.4)], "r": [Vector3(0.105, 0.082, -0.285), 0.0, -0.10, Vector3(0.15, 1, -0.4)],
+		"al": [Vector3(-0.080, 0.770, -0.390), Vector3(0.75, 0.10, 0.35), Vector3(-1.0, -0.2, -0.3), 0.8], "ar": [Vector3(0.080, 0.790, -0.400), Vector3(-0.75, 0.10, 0.35), Vector3(1.0, -0.2, -0.3), 0.8]},
+	# the same with his arms round his knees, small enough for a blanket
+	"huddle": {"hp": Vector3(0.0, 0.125, 0.12), "hr": Vector3(-0.10, 0.0, 0.0), "s": Vector3(-0.66, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(-0.50, 0.0, 0.0),
+		"l": [Vector3(-0.105, 0.082, -0.270), 0.0, 0.10, Vector3(-0.15, 1, -0.4)], "r": [Vector3(0.105, 0.082, -0.285), 0.0, -0.10, Vector3(0.15, 1, -0.4)],
+		"al": [Vector3(-0.060, 0.330, -0.330), Vector3(0.85, -0.10, -0.2), Vector3(-0.8, -0.5, 0.3), 0.5], "ar": [Vector3(0.060, 0.350, -0.340), Vector3(-0.85, -0.10, -0.2), Vector3(0.8, -0.5, 0.3), 0.5]},
+	# behind something, sitting on his heels, holding on to his hat: it sticks out over the top
+	"duck": {"hp": Vector3(0.0, 0.300, 0.16), "hr": Vector3(-0.20, 0.0, 0.0), "s": Vector3(-0.30, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(-0.34, 0.0, 0.0), "flat": true,
+		"l": [Vector3(-0.12, 0.075, 0.270), 1.3, 0.05, Vector3(-0.15, -0.6, -1.0)], "r": [Vector3(0.12, 0.075, 0.270), 1.3, -0.05, Vector3(0.15, -0.6, -1.0)],
+		"al": [Vector3(-0.225, 1.015, -0.150), Vector3(0.80, 0.25, 0.0), Vector3(-1.0, -0.7, -0.1), 0.8], "ar": [Vector3(0.225, 1.030, -0.160), Vector3(-0.80, 0.25, 0.0), Vector3(1.0, -0.7, -0.1), 0.8]},
+	# found: up on his knees, hands in the air
+	"caught": {"hp": Vector3(0.0, 0.505, 0.05), "hr": Vector3(-0.04, 0.0, 0.0), "s": Vector3(0.05, 0.0, 0.0), "n": Vector3(0.14, 0.0, 0.0), "flat": true,
+		"l": [Vector3(-0.14, 0.085, 0.40), 1.3, 0.05, Vector3(-0.1, -0.5, -1)], "r": [Vector3(0.14, 0.085, 0.40), 1.3, -0.05, Vector3(0.1, -0.5, -1)],
+		"al": [Vector3(-0.330, 1.300, -0.110), Vector3(-0.05, 1.0, 0.05), Vector3(-1.0, -0.6, 0.1), 1.1], "ar": [Vector3(0.330, 1.330, -0.110), Vector3(0.05, 1.0, 0.05), Vector3(1.0, -0.6, 0.1), 1.1]},
+	"hands_up": {"hp": Vector3(0.0, 0.925, 0.02), "hr": Vector3(-0.02, 0.0, 0.0), "s": Vector3(0.06, 0.0, 0.0), "n": Vector3(0.02, 0.0, 0.0),
+		"l": [Vector3(-0.115, 0.080, -0.030), 0.0, 0.16, Vector3(-0.1, 0.2, -1)], "r": [Vector3(0.115, 0.080, 0.050), 0.0, -0.18, Vector3(0.1, 0.2, -1)],
+		"al": [Vector3(-0.330, 1.745, -0.130), Vector3(-0.05, 1.0, 0.05), Vector3(-1.0, -0.6, 0.1), 1.1], "ar": [Vector3(0.330, 1.770, -0.130), Vector3(0.05, 1.0, 0.05), Vector3(1.0, -0.6, 0.1), 1.1]},
+	# in a cupboard: as thin as he can, arms along his sides, not breathing
+	"stand_in": {"hp": Vector3(0.0, 0.930, 0.02), "hr": Vector3(0.0, 0.0, 0.0), "s": Vector3(0.05, 0.0, 0.0), "n": Vector3(0.10, 0.0, 0.10),
+		"l": [Vector3(-0.070, 0.080, 0.020), 0.0, 0.05, Vector3(-0.1, 0.2, -1)], "r": [Vector3(0.070, 0.080, 0.020), 0.0, -0.05, Vector3(0.1, 0.2, -1)],
+		"al": [Vector3(-0.085, 1.270, -0.225), Vector3(0.75, 0.45, 0.1), Vector3(-0.8, -0.8, 0.1), 0.8], "ar": [Vector3(0.090, 1.300, -0.235), Vector3(-0.75, 0.45, 0.1), Vector3(0.8, -0.8, 0.1), 0.8]},
+	# on his front, wrists behind his back, feet up behind him, all of it tied together
+	"tied": {"hp": Vector3(0.0, 0.130, 0.0), "hr": Vector3(-1.52, 0.0, 0.0), "s": Vector3(-1.36, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(0.62, 0.0, 0.10), "flat": true,
+		"l": [Vector3(-0.055, 0.420, 0.300), 0.9, 0.05, Vector3(-0.35, -1.0, 0.25)], "r": [Vector3(0.055, 0.430, 0.290), 0.9, -0.05, Vector3(0.35, -1.0, 0.25)],
+		"al": [Vector3(-0.045, 0.300, -0.020), Vector3(0.15, 0.15, 1.0), Vector3(-1.0, 0.7, 0.0), 0.5], "ar": [Vector3(0.045, 0.310, -0.010), Vector3(-0.15, 0.15, 1.0), Vector3(1.0, 0.7, 0.0), 0.5]},
+	# between two of them, wrists behind his back, his toes on the floor
+	"dragged": {"hp": Vector3(0.0, 0.640, 0.16), "hr": Vector3(-0.62, 0.0, 0.0), "s": Vector3(-0.52, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(0.46, 0.0, 0.05), "flat": true,
+		"l": [Vector3(-0.095, 0.150, 0.790), 0.6, 0.05, Vector3(-0.1, -0.9, -0.5)], "r": [Vector3(0.095, 0.135, 0.820), 0.6, -0.05, Vector3(0.1, -0.9, -0.5)],
+		"al": [Vector3(-0.045, 0.800, 0.235), Vector3(0.10, -0.75, 0.55), Vector3(-1.0, 0.1, 0.5), 0.5], "ar": [Vector3(0.045, 0.805, 0.240), Vector3(-0.10, -0.75, 0.55), Vector3(1.0, 0.1, 0.5), 0.5]},
 	"slump": {"hp": Vector3(0.0, 0.125, 0.16), "hr": Vector3(-0.05, 0.10, 0.03), "s": Vector3(-0.62, 0.06, 0.10), "n": Vector3(-1.05, 0.10, 0.12),
 		"l": [Vector3(-0.21, 0.085, -0.60), -0.35, 0.35, Vector3(-0.4, 1, -0.1)], "r": [Vector3(0.22, 0.085, -0.52), -0.25, -0.40, Vector3(0.4, 1, -0.2)],
 		"al": [Vector3(-0.24, 0.075, -0.18), Vector3(-0.1, -0.45, -0.70), Vector3(-0.8, 0.4, 0.4), 0.6], "ar": [Vector3(0.25, 0.075, -0.14), Vector3(0.1, -0.45, -0.70), Vector3(0.8, 0.4, 0.4), 0.9]},
@@ -1040,6 +1111,9 @@ static func pose(id: String, pack := 0.0) -> Array:
 	var head: Quaternion = turn.call(nd)
 	if id == "front":
 		head = chest * Quaternion.from_euler(Vector3(0.12, nd.z, 0.0))
+	if d.has("nk"):
+		head = chest * Quaternion.from_euler(d["nk"])
+	var hangs: bool = d.has("over") or d.has("flat") or id == "front"
 	if key.ends_with("+"):                   # a pack under him: the chest lies higher
 		chest = Quaternion.from_euler((d["s"] as Vector3) - Vector3(0.30, 0, 0))
 		hq = Quaternion.from_euler(hr - Vector3(0.18, 0, 0))
@@ -1065,14 +1139,14 @@ static func pose(id: String, pack := 0.0) -> Array:
 			q = -q
 		var k := Quaternion(X, -ka)
 		var ft: Quaternion
-		if d.has("over") or id == "front":
+		if hangs:
 			ft = Quaternion(X, -float(g[1]) * 0.5)              # lying: the foot just hangs on
 		else:
 			ft = (hq * q * k).inverse() * Quaternion.from_euler(Vector3(-float(g[1]), g[2], 0.0))
 		o[R.LEG_L if left else R.LEG_R] = q
 		o[R.KNEE_L if left else R.KNEE_R] = k
 		o[R.FOOT_L if left else R.FOOT_R] = ft
-		o[R.TOE_L if left else R.TOE_R] = Quaternion(X, clampf(float(g[1]) * float(not d.has("over") and id != "front"), 0.0, 1.0))
+		o[R.TOE_L if left else R.TOE_R] = Quaternion(X, clampf(float(g[1]) * float(not hangs), 0.0, 1.0))
 		o[R.HIP_L if left else R.HIP_R] = Quaternion(q.x, q.y, q.z, q.w + 1.0).normalized()
 		o[R.BEND_L if left else R.BEND_R] = Quaternion(X, -ka * 0.5)
 		# the arm, seen from the chest
@@ -1101,6 +1175,90 @@ static func pose(id: String, pack := 0.0) -> Array:
 		list.append((o[b] as Quaternion).normalized())
 	_poses[key] = [list, hp, open_]
 	return _poses[key]
+
+
+## Hiding, giving up, tied up: a key pose he melts into and stays in, with a little life in it. (A stand-in: he has no gun.)
+static func _act(a: Rig, id: String, dt: float, secs: float) -> void:
+	var sk := a.sk
+	var p := pose(id if POSES.has(id) else "hands_up")
+	var to: Array[Quaternion] = p[0]
+	if a.act != id:
+		a.act = id
+		a.act_t = 0.0
+		a.act_from.clear()
+		for b: int in KEYED:
+			a.act_from.append(sk.get_bone_pose_rotation(b))
+		a.act_hip = sk.get_bone_pose_position(R.HIPS)
+		a.act_grip = Vector2(a.open_l, a.open_r)
+		a.lift = -1.0
+		_gaze(a, Vector2.ZERO)
+		var bound := id in ["tied", "dragged"]
+		a.tied = bound
+		if bound:
+			(a.root.get_meta("tie") as Callable).call(a)
+		else:
+			a.gun.visible = false
+			a.slung.visible = false
+	a.act_t += dt
+	a.t += dt
+	var t := a.t
+	var k := _soft(clampf(a.act_t / maxf(secs, 0.01), 0.0, 1.0))
+	for j in KEYED.size():
+		sk.set_bone_pose_rotation(KEYED[j], a.act_from[j].slerp(to[j], k) if k < 1.0 else to[j])
+	var hp := a.act_hip.lerp(p[1], k)
+	sk.set_bone_pose_position(R.AIM, Vector3(0, 0.40, 0))
+	sk.set_bone_pose_position(R.RECOIL, Vector3.ZERO)
+	sk.set_bone_pose_rotation(R.RECOIL, Quaternion.IDENTITY)
+	_grip(a, lerpf(a.act_grip.x, p[2][0], k), lerpf(a.act_grip.y, p[2][1], k))
+	var add := func(j: int, e: Vector3) -> void:
+		sk.set_bone_pose_rotation(KEYED[j], sk.get_bone_pose_rotation(KEYED[j]) * Quaternion.from_euler(e * k))
+	match id:
+		"hide_under", "cower", "huddle", "duck":                   # he trembles
+			var q := sin(t * 31.0) * 0.010 * (0.5 + 0.5 * sin(t * 1.3))
+			add.call(7, Vector3(q, 0.0, q))
+			add.call(8, Vector3(0.05 * sin(t * 1.1), 0.0, q * 2.0))
+			if id == "hide_under":               # and his boots can't keep still
+				add.call(3, Vector3(0.0, 0.0, 0.30 * sin(t * 7.0) * maxf(0.0, sin(t * 0.9))))
+				add.call(6, Vector3(0.0, 0.0, 0.30 * sin(t * 7.6 + 1.0) * maxf(0.0, sin(t * 0.9 + 1.2))))
+		"stand_in":
+			add.call(8, Vector3(0.0, 0.30 * sin(t * 1.7), 0.0))
+		"caught", "hands_up":
+			add.call(7, Vector3(0.015 * sin(t * 2.1), 0.03 * sin(t * 0.9), 0.0))
+			add.call(8, Vector3(0.04 * sin(t * 1.4), 0.22 * sin(t * 0.83), 0.0))
+			add.call(11, Vector3(0.0, 0.0, 0.06 * sin(t * 2.6)))
+			add.call(14, Vector3(0.0, 0.0, 0.06 * sin(t * 2.6 + 1.0)))
+		"tied":                                  # now and then he tries it, and then he doesn't any more
+			var w := smoothstep(0.35, 0.75, sin(t * 0.95 + a.seed_))
+			var s := sin(t * 9.5) * w
+			add.call(0, Vector3(0.0, 0.0, 0.10 * s))
+			add.call(7, Vector3(0.05 * sin(t * 1.6) + 0.05 * w, 0.0, -0.06 * s))
+			add.call(8, Vector3(0.06 * sin(t * 1.2), 0.42 * sin(t * 0.61) * (1.0 - w) + 0.22 * s, 0.10 * s))
+			add.call(2, Vector3(0.16 * s, 0.0, 0.0))
+			add.call(5, Vector3(0.16 * s, 0.0, 0.0))
+		"dragged":
+			add.call(8, Vector3(0.10 * sin(t * 2.3), 0.30 * sin(t * 1.7), 0.0))
+			add.call(1, Vector3(0.10 * sin(t * 6.1), 0.0, 0.0))
+			add.call(4, Vector3(0.10 * sin(t * 6.1 + 2.4), 0.0, 0.0))
+			add.call(0, Vector3(0.0, 0.0, 0.05 * sin(t * 3.05)))
+			hp.y += 0.014 * sin(t * 6.1)
+	sk.set_bone_pose_position(R.HIPS, hp)
+	if id != "dragged" and (a.lift < 0.0 or k < 1.0):          # nothing sinks into the ground
+		var up := 0.0
+		for q: Array in THICK:
+			up = maxf(up, float(q[2]) - (sk.get_bone_global_pose(q[0]) * (q[1] as Vector3)).y)
+		a.lift = up
+	hp.y += maxf(a.lift, 0.0) if id != "dragged" else 0.0
+	sk.set_bone_pose_position(R.HIPS, hp)
+	if a.tied:                                   # the strap round both wrists
+		var hl := sk.get_bone_global_pose(R.HAND_L)
+		var hr := sk.get_bone_global_pose(R.HAND_R)
+		var z := (hl.basis.y + hr.basis.y).normalized()
+		var x := (hr.origin - hl.origin)
+		x = (x - z * x.dot(z)).normalized()
+		var at := Transform3D(Basis(x, z.cross(x), z), (hl.origin + hr.origin) * 0.5 + z * 0.022)
+		var h := (sk.get_bone_global_pose(R.RECOIL)).affine_inverse() * at
+		sk.set_bone_pose_position(R.HOLD, h.origin)
+		sk.set_bone_pose_rotation(R.HOLD, h.basis.get_rotation_quaternion())
 
 
 ## Falling, sitting and lying. Returns true when nothing of the living pose shows (it needn't be worked out).

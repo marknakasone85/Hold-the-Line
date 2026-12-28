@@ -4,7 +4,7 @@ extends RefCounted
 ##   var man := Soldiers.build("assault", 1, "desert", seed)      # cls: assault heavy scout engineer; look: a cloth of
 ##                                                                # models_mats.gd ("desert", "winter"...), "medic",
 ##                                                                # "medic:winter", "scorn", "scorn:face" (mask off), "scorn:armor",
-##                                                                # "marshal", "falconer", "colonel", "admiral", "scorn_boss"
+##                                                                # "regent", "marshal", "falconer", "colonel", "admiral", "scorn_boss"
 ##   Soldiers.animate(man, {"speed": 4.2, "move": Vector2(0, 1), "weapon": "rifle"}, delta)
 ##   Soldiers.prepare([["assault", 1, "desert", 0], ...])         # make them beforehand, on other threads
 ## The old soldiers (models_soldier.gd) stay as they are for the vehicle battles; this has the same way in, the same node
@@ -30,9 +30,9 @@ const GD := preload("res://scripts/data/game_data.gd")
 const DETAIL := [0.0160, 0.0520]
 
 ## What they carry: [in the hands, slung or in a holster].
-const CARRY := {"marshal": ["", ""], "scorn_boss": ["", ""], "falconer": ["", ""], "colonel": ["", ""], "admiral": ["", ""], "assault": ["rifle", ""], "medic": ["smg", ""], "heavy": ["lmg", "at_rocket"], "scout": ["sniper", "smg"], "engineer": ["carbine", ""]}
+const CARRY := {"marshal": ["", ""], "marshal_bare": ["", ""], "regent": ["", ""], "scorn_boss": ["", ""], "falconer": ["", ""], "colonel": ["", ""], "admiral": ["", ""], "assault": ["rifle", ""], "medic": ["smg", ""], "heavy": ["lmg", "at_rocket"], "scout": ["sniper", "smg"], "engineer": ["carbine", ""]}
 ## The villains with faces, as on the wall map.
-const FACED := {"marshal": Head.MARSHAL, "scorn_boss": Head.BOSS, "falconer": Head.FALCONER, "colonel": Head.COLONEL, "admiral": Head.ADMIRAL}
+const FACED := {"marshal": Head.MARSHAL, "scorn_boss": Head.BOSS, "falconer": Head.FALCONER, "colonel": Head.COLONEL, "admiral": Head.ADMIRAL, "regent": Head.REGENT, "marshal_bare": Head.MARSHAL}          # (bare: a gorilla has his hat)
 ## Shapes of people: w chest, sh shoulders, hip, limb, belly, bust.
 const SHAPES := {
 	"m": {"w": 1.0, "sh": 1.0, "hip": 1.0, "limb": 1.0}, "b": {"w": 1.06, "sh": 1.04, "hip": 1.02, "limb": 1.07, "belly": 0.006}, "s": {"w": 0.95, "sh": 0.96, "hip": 0.98, "limb": 0.95},
@@ -256,8 +256,8 @@ static func _person(w: Dictionary) -> Dictionary:
 	var bd: Dictionary = (SHAPES[w["shape"]] as Dictionary).duplicate()
 	var pack: float
 	match str(w["kit"]):
-		"marshal":
-			Gear.dress_marshal(b, bd)
+		"marshal", "marshal_bare":
+			Gear.dress_marshal(b, bd, w["kit"] == "marshal")
 		"scorn_boss":
 			Gear.dress_boss(b, bd)
 		"falconer":
@@ -266,6 +266,8 @@ static func _person(w: Dictionary) -> Dictionary:
 			Gear.dress_colonel(b, bd)
 		"admiral":
 			Gear.dress_admiral(b, bd)
+		"regent":
+			Gear.dress_regent(b, bd)
 	if FACED.has(w["kit"]):
 		pass
 	elif w["scorn"]:

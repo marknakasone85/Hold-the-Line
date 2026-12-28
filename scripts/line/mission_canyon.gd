@@ -12,6 +12,8 @@ var _racks: Array = []            # drones on their racks in the hangar: {id, po
 var _drone_t := 4.0
 var _door_shut := true
 var _falconer: Node3D
+var _safe_open := false
+var _got_him := false
 var _set := false                 # the storm is on
 
 
@@ -120,6 +122,9 @@ func _step(n: int) -> void:
 			for r in _racks:
 				if r["up"]:
 					bomb_job(r["id"], (r["pos"] as Vector3) + Vector3(0, 0.5, 0), "Drones", "put a bomb pack on the rack", "blow it up: hold E there", 4.8)
+			var hid := hiding_place(_spot("safe"), "blanket")
+			hide_villain("falconer", hid[0], hid[1], hid[2])
+			game.uses.append({"id": "falconer", "pos": (hid[0] as Vector3) + Vector3(0, 0.6, 0), "r": 2.4, "text": "Hold E: open the parcel", "secs": 0.8, "mark": "A parcel with boots", "job": "hold E there"})
 			game.uses.append({"id": "safe", "pos": _spot("safe"), "r": 2.4, "text": "Hold E: crack the safe", "secs": 10.0, "mark": "Safe", "job": "hold E there"})
 			say("hq", "You're in. Every drone he ever built is in that room. Leave none.", "g1", _spot("hangar_door"))
 
@@ -350,7 +355,7 @@ func _open_door(loud: bool) -> void:
 # ---- 7: the hangar
 func _tasks7() -> void:
 	var gone: int = _racks.filter(func(r): return not r["up"]).size()
-	tasks = [["Blow up the drones: %d of %d" % [gone, _racks.size()], gone == _racks.size(), "gold bomb packs show where"], ["Crack the safe", _falconer != null, "hold E there for ten seconds"], ["Get to the car", false, ""]]
+	tasks = [["Blow up the drones: %d of %d" % [gone, _racks.size()], gone == _racks.size(), "gold bomb packs show where"], ["Crack the safe", _safe_open, "hold E there for ten seconds"], ["Find the Falconer", _got_him, "one of the parcels is wearing boots"], ["Get to the car", false, ""]]
 
 
 func _hangar_step(me: Vector3) -> void:
@@ -364,13 +369,18 @@ func _hangar_step(me: Vector3) -> void:
 		if next == Vector3.INF:
 			next = _spot("safe")
 			aim_name = "Safe"
+			if _safe_open:
+				for u in game.uses:
+					if str(u["id"]) == "falconer":
+						next = u["pos"]
+						aim_name = "A parcel with boots"
 		aim = next
-		if tasks[0][1] and tasks[1][1]:
+		if tasks[0][1] and tasks[1][1] and tasks[2][1]:
 			_phase = 2
 			_t = 0.0
 			title = "Get to the car"
 			hint = "Out of the hangar and back to the road. Bring the Falconer."
-			tasks[2][2] = "follow the dots on the map"
+			tasks[3][2] = "follow the dots on the map"
 			game.hud.banner("Nothing here will ever fly again!", "Now get to the car.")
 			aim = _spot("exit")
 			aim_name = "Car"
@@ -396,10 +406,14 @@ func _used(u: Dictionary) -> void:
 		"safe":
 			game.uses.erase(u)
 			game.bank.play("door/metal_open", _spot("safe"), 4.0)
-			_falconer = captive("falconer", _by(_spot("safe"), Vector3(1.6, 0, 1.0)))
-			game.hud.banner("You have the Falconer!", "He was hiding behind his own safe.")
+			_safe_open = true
 			say("medic", "Every drone, the same factory. No name, no address. Just the circle with the line.", "g2")
 			say("hq", "Somebody builds for all of them. We're getting closer.", "g3")
+		"falconer":
+			game.uses.erase(u)
+			arrest("falconer", func() -> void:
+				_got_him = true
+				game.hud.banner("You have the Falconer!", "He says he's a parcel."))
 
 
 # ---------------------------------------------------------------- the test player's plans
@@ -415,6 +429,10 @@ func _auto() -> Vector3:
 			for u in game.uses:
 				if u.get("pack", false):
 					return u["pos"]
+			if step == 7 and _safe_open:
+				for u in game.uses:
+					if str(u["id"]) == "falconer":
+						return _by((u["pos"] as Vector3) - Vector3(0, 0.6, 0))
 			return _spot("safe") if step == 7 else _spot("village")
 		3:
 			return _spot("cliff_door")

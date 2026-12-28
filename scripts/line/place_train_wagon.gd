@@ -63,6 +63,7 @@ var sol := Kit.Sol.new()
 var bars: Array = []
 var posts: Array = []
 var covers: Array = []
+var desks: Array = []               # [the floor under it, which way he looks who hides there]
 var panes: Array = []                   # {"c", "size", "n", "range", "broken"} in the world
 var lights: Array = []                  # [local position, energy, reach, colour]
 var swings: Array = []                  # local positions of lamps that swing
@@ -1029,6 +1030,7 @@ func _admiral() -> void:
 		for q in 3:
 			ib(x, 0.12 + q * 0.20, -4.07, x + 0.13, 0.15 + q * 0.20, -4.055, GOLD)
 	so(-1.5, F, -4.95, 0.16, F + 0.80, -4.05, "wood")
+	desks.append([o + Vector3(-0.66, F, -4.60), Vector3(0, 0, -1), "hide_deep"])
 	cov(-1.5, -4.95, 0.16, -4.05, 0.80)
 	ib(-1.0, 0.80, -4.75, -0.55, 0.812, -4.40, LINEN)
 	it(-1.28, 0.80, 0.86, -4.5, 0.09, 0.08, 12, GOLD)
