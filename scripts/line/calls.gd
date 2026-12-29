@@ -214,7 +214,7 @@ func where(p: Vector3) -> String:
 	var f: int = game.level.floor_of(p)
 	var shown := n
 	n = _spoken(n)
-	var the := "" if n.ends_with("Street") or n.ends_with("Lane") or n.ends_with("Road") or n.begins_with("the ") else "the "
+	var the := "" if n.ends_with("Street") or n.ends_with("Lane") or n.ends_with("Road") or n.begins_with("the ") or n.right(1).is_valid_int() else "the "
 	if f < 0:
 		return the + n
 	var floors := 1

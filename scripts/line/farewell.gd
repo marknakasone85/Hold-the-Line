@@ -14,6 +14,7 @@ var _all_t := 0.0
 
 const Soldiers := preload("res://scripts/line/soldier_model.gd")
 const Animals := preload("res://scripts/battle/models_animal.gd")
+const Quokka := preload("res://scripts/battle/models_animal_quokka.gd")
 const Banana := preload("res://scripts/line/banana.gd")
 const G := preload("res://scripts/line/guns.gd")
 const KITS := ["rifleman", "medic", "heavy", "sniper", "engineer"]
@@ -227,6 +228,23 @@ func _make() -> void:
 			n.global_position = _ground(_at + Basis(Vector3.UP, yaw) * Vector3([-0.62, 0.70, 1.15][i], 0, [-0.75, -0.90, -0.35][i]))
 			n.rotation.y = yaw + [0.35, -0.2, -0.6][i]
 			_more.append([n, {"speed": 0.0, "sit": true, "quokka": i}])
+		# and whoever else was in the boxes that said TOYS (toy_box.gd): her little sister, and a wombat with a koala on his back, still asleep
+		var tilly: Node3D = Animals.build("kangaroo", 0)
+		add_child(tilly)
+		tilly.scale = Vector3.ONE * 0.6
+		tilly.global_position = _ground(_at + Basis(Vector3.UP, yaw) * Vector3(-1.42, 0, -0.62))
+		tilly.rotation.y = yaw - 0.35
+		var bag := tilly.get_node_or_null("Skeleton") as Skeleton3D
+		_more.append([tilly, {"speed": 0.0, "alert": true, "still": bag}])
+		var wombat: Node3D = Quokka.build(Quokka.WOMBAT)
+		add_child(wombat)
+		wombat.global_position = _ground(_at + Basis(Vector3.UP, yaw) * Vector3(1.80, 0, -0.72))
+		wombat.rotation.y = yaw + 0.55
+		_more.append([wombat, {"speed": 0.0, "sit": false, "still": true}])
+		var koala: Node3D = Quokka.build(Quokka.KOALA)
+		wombat.add_child(koala)
+		koala.position = Vector3(0, 0.33, 0.12)
+		_more.append([koala, {"speed": 0.0, "sit": true, "look_at": Vector3(0.1, 0.1, -0.5), "still": true}])
 	# the fire team, in a half circle: two of them kneel beside it, the others stand behind
 	var cloth := str(game.level_info.get("cloth", "desert"))
 	var small := lift > 0.0 or s < 1.05
@@ -523,6 +541,11 @@ func _live(dt: float) -> void:
 		if m[1].has("quokka"):
 			m[1]["happy"] = maxf(0.0, sin((_t - 0.7 * int(m[1]["quokka"])) * 3.2)) if _cut in [1, 3] and _t > 0.7 * int(m[1]["quokka"]) else 0.0
 			Animals.animate(m[0], m[1], dt)
+			continue
+		if m[1].has("still"):          # (Matilda's friends)
+			Animals.animate(m[0], m[1], dt)
+			if m[1]["still"] is Skeleton3D and (m[1]["still"] as Skeleton3D).find_bone("Pack") >= 0:
+				(m[1]["still"] as Skeleton3D).set_bone_pose_scale((m[1]["still"] as Skeleton3D).find_bone("Pack"), Vector3.ONE * 0.001)
 			continue
 		if _cut == 3 and m[1].has("sit"):
 			m[1]["sit"] = false

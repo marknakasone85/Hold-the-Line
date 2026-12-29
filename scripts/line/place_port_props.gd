@@ -29,6 +29,7 @@ var wire := Kit.Geo.new()
 var glass := Kit.Geo.new()                 # windows you can't break (the cranes' cabins)
 var fence := Kit.Sol.new()
 var corners: Array = []
+var toy_boxes: Array = []                  # where the three with the animals stand: Transform3D, the doors at +x
 var who_rng := RandomNumberGenerator.new()
 var _lately: Array = []
 
@@ -87,6 +88,16 @@ func stacks() -> void:
 		for q in 2:
 			by[q + 2] = _high_at(at_, list, c + ends[q])
 		var flip := who_rng.randf() < 0.5                          # its doors at the other end
+		if e.size() > 5:                                           # somebody is locked up in this one: walls to look into, its doors move (toy_box.gd)
+			_pick(0)
+			var x3 := xf * Transform3D(Basis(Vector3.UP, 0.0 if str(e[5]).ends_with("+") else PI), Vector3.ZERO)
+			Boxes.tube(can(c.x, c.y), can(c.x, c.y, true), sol, x3, ln, Boxes.TOYS, 0.3, 1, Boxes.UNDER)
+			_straw(x3, ln)
+			toy_boxes.append(x3)
+			for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				corners.append([c.x + q.x * ln * 0.5, c.y + q.y * Boxes.W * 0.5, q.x, q.y])
+			place = g.place_at(c.x, c.y)
+			continue
 		for k in n:
 			var hide := 0 if k == n - 1 else Boxes.TOP
 			hide |= Boxes.UNDER
@@ -116,6 +127,24 @@ func stacks() -> void:
 				for q in n:
 					var w := _pick(q)
 					Boxes.box(can(e[0], e[1]), can(e[0], e[1], true), Transform3D(Basis() if e[2] == "x" else Basis(Vector3.UP, PI * 0.5), W(float(e[0]) + (k * 12.6 if e[2] == "x" else r * 2.6), float(e[1]) + (r * 2.6 if e[2] == "x" else k * 12.6), Q + q * Boxes.H)), 12.2, w[0], w[1], (0 if q == n - 1 else Boxes.TOP) | Boxes.UNDER, false, true)
+
+
+## Straw all over the floor, bales at the far end, a bowl of water. (Its doors are at +x.)
+func _straw(xf: Transform3D, ln: float) -> void:
+	var o := xf.origin
+	var m := geo(g.px(o.x), g.py(o.z), true)
+	var d := m.day
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	m.day = Vector2(0.62, 0.0)
+	var hay := Color(0.80, 0.64, 0.27, 12 / 255.0)
+	m.obox(xf * Transform3D(Basis(), Vector3(0.05, 0.085, 0)), Vector3(ln - 0.25, 0.05, 2.2), hay)
+	for k in 46:
+		var a := rng.randf() * PI
+		m.obox(xf * Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2)), Vector3(rng.randf_range(-ln * 0.42, ln * 0.47), 0.125, rng.randf_range(-0.95, 0.95))), Vector3(0.42, 0.018, 0.03), hay.lightened(rng.randf() * 0.25))
+	for q: Array in [[-ln * 0.5 + 0.55, 0.0, -0.55], [-ln * 0.5 + 0.55, 0.0, 0.55], [-ln * 0.5 + 0.55, 0.46, 0.0]]:
+		m.obox(xf * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.08, 0.08)), Vector3(q[0], 0.33 + float(q[1]), q[2])), Vector3(0.62, 0.46, 0.98), hay.darkened(0.12))
+	m.day = d
 
 
 static func _mid(e: Array) -> Vector2:

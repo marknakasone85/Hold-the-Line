@@ -2,7 +2,8 @@ extends RefCounted
 ## A quokka (Hold the Line, level 9): half a metre of fluff with round ears, a button nose and the most contented smile there is.
 ## They come hopping up with one grenade each, hold it up to you, and are very proud of it (the owner's idea).
 ##   Animals.build("quokka", n)        the next of the three in turn: a different size and fur each time
-##   build(v)                          in this file: a certain one, v = 0 fern, 1 toffee, 2 pebble
+##   build(v)                          in this file: a certain one, v = 0 fern, 1 toffee, 2 pebble; and two of their neighbours, who
+##                                     move the same way (all the marsupials hop here): 3 = KOALA, 4 = WOMBAT (sit false suits him)
 ## st: speed (0 to 5 m/s: quick, low, bouncy hops, both feet together, as far as the speed asks for), turn
 ##   hop true           one small hop where it stands (false and true again for the next). Now and then it does one by itself,
 ##                      unless `sit` is given
@@ -20,8 +21,10 @@ const Hooves := preload("res://scripts/battle/models_animal_hooves.gd")
 const Ape := preload("res://scripts/battle/models_animal_gorilla.gd")
 const Flash := preload("res://scripts/battle/models_animal_flash.gd")
 
-const WHO := ["fern", "toffee", "pebble"]
-const SIZE := [1.0, 0.90, 1.10]
+const WHO := ["fern", "toffee", "pebble", "koala", "wombat"]
+const SIZE := [1.0, 0.90, 1.10, 1.22, 1.50]
+const KOALA := 3
+const WOMBAT := 4
 const TONE := [Color(1.0, 1.0, 1.0), Color(1.09, 0.98, 0.87), Color(0.90, 0.94, 1.0)]
 const BALL := 0.035                          ## how thick what it carries is, half of it (m)
 
@@ -40,22 +43,36 @@ const EL := Vector3(0.066, 0.200, -0.022)
 const WR := Vector3(0.066, 0.142, -0.022)
 const BT := Vector3(0.076, 0.020, -0.045)
 
+## The neighbours' coats: [fur, back, tummy and cheeks, paws]
+const COATS := {"": [FUR, BACK, CREAM, PAW],
+	"koala": [Color(0.520, 0.515, 0.515), Color(0.400, 0.395, 0.400), Color(0.890, 0.890, 0.880), Color(0.165, 0.155, 0.165)],
+	"wombat": [Color(0.355, 0.285, 0.230), Color(0.265, 0.210, 0.175), Color(0.540, 0.455, 0.375), Color(0.150, 0.120, 0.105)]}
+
 static var _made := {}
+static var _kin := {}
+static var _coat: Array = COATS[""]
 static var _turn := 0
 
 
 static func build(v := -1) -> Node3D:
-	if _made.is_empty():
-		_made = _make()
 	if v < 0:
-		v = _turn
+		v = _turn % 3
 		_turn += 1
-	v = posmod(v, 3)
-	var rig: Kit.Rig = _made["rig"]
-	var m := Kit.spawn("quokka", rig, _made["mesh"][v], _made["mat"], {"who": WHO[v], "k": SIZE[v],
+	v = posmod(v, WHO.size())
+	var made := _made
+	if v > 2:
+		if not _kin.has(v):
+			_kin[v] = _make(WHO[v])
+		made = _kin[v]
+	elif _made.is_empty():
+		_made = _make()
+		made = _made
+	var tone := v if v < 3 else 0
+	var rig: Kit.Rig = made["rig"]
+	var m := Kit.spawn("quokka", rig, made["mesh"][tone], made["mat"], {"who": WHO[v], "k": SIZE[v],
 		"legs": Kit.legs(rig, [["LegHL", "ShinHL", "FootHL", "ToeHL"], ["LegHR", "ShinHR", "FootHR", "ToeHR"]]),
 		"lean": 0.0, "si": 1.0, "ca": 0.0, "of": 0.0, "sc": 0.0, "hj": -1.0, "hk": 1.0, "hy": 0.0, "hx": 0.0, "wash": 3.0 + randf() * 8.0, "ws": 0.0,
-		"hp": -1.0, "asked": false, "want": false, "hop_in": 2.0 + randf() * 6.0})
+		"hp": -1.0, "asked": false, "want": false, "hop_in": 2.0 + randf() * 6.0, "top": made["top"], "medal": made["medal"]})
 	var a: Dictionary = m.get_meta("an")
 	var sk := m.get_node("Skeleton") as Skeleton3D
 	sk.scale = Vector3.ONE * float(SIZE[v])
@@ -70,8 +87,8 @@ static func build(v := -1) -> Node3D:
 	near.extra_cull_margin = 0.3
 	var far := MeshInstance3D.new()
 	far.name = "Far"
-	far.mesh = _made["far"][v]
-	far.material_override = _made["mat"]
+	far.mesh = made["far"][tone]
+	far.material_override = made["mat"]
 	sk.add_child(far)
 	far.skeleton = NodePath("..")
 	far.skin = near.skin
@@ -116,16 +133,23 @@ static func _bones() -> Kit.Rig:
 	return r
 
 
-static func _make() -> Dictionary:
+static func _make(kin := "") -> Dictionary:
+	_coat = COATS[kin]
+	var fur: Color = _coat[0]
+	var back: Color = _coat[1]
+	var cream: Color = _coat[2]
+	var pawc: Color = _coat[3]
+	var fat := 1.14 if kin == "wombat" else 1.0
+	var big := {"koala": 1.09, "wombat": 1.05}.get(kin, 1.0) as float
 	var r := _bones()
 	var s := Kit.Sculpt.new(r)
 	# ---- a pear with a soft tummy
-	s.egg("Root", Vector3(0, 0.118, 0.028), Vector3(0.108, 0.104, 0.100), 0.03)
-	s.egg("Spine", Vector3(0, 0.168, -0.012), Vector3(0.096, 0.094, 0.086), 0.05)
-	s.egg("Chest", Vector3(0, 0.240, -0.004), Vector3(0.080, 0.068, 0.069), 0.05)
+	s.egg("Root", Vector3(0, 0.118, 0.028), Vector3(0.108 * fat, 0.104, 0.100 * fat), 0.03)
+	s.egg("Spine", Vector3(0, 0.168, -0.012), Vector3(0.096 * fat, 0.094, 0.086 * fat), 0.05)
+	s.egg("Chest", Vector3(0, 0.240, -0.004), Vector3(0.080 * fat, 0.068, 0.069 * fat), 0.05)
 	s.tube("Neck", [Vector3(0, 0.262, -0.006), Vector3(0, 0.318, -0.020)], [0.069, 0.066], 0.04)
 	# ---- a round head, fat cheeks that push the smile up, a short soft nose
-	s.egg("Head", Vector3(0, 0.352, -0.022), Vector3(0.080, 0.066, 0.073), 0.03)
+	s.egg("Head", Vector3(0, 0.352, -0.022), Vector3(0.080 * big, 0.066 * big, 0.073), 0.03)
 	s.egg2("Head", Vector3(0.043, 0.330, -0.058), Vector3(0.040, 0.034, 0.037), 0.024)
 	s.egg("Nose", Vector3(0, 0.337, -0.097), Vector3(0.036, 0.029, 0.036), 0.024)
 	# ---- big hind legs folded up, long feet
@@ -145,22 +169,22 @@ static func _make() -> Dictionary:
 		var w := nz.get_noise_3d(p.x * 16.0, p.y * 16.0, p.z * 16.0)
 		var w2 := nz.get_noise_3d(p.x * 60.0, p.y * 60.0, p.z * 60.0)
 		var ax := absf(p.x)
-		var c := FUR.lerp(BACK, Kit.ss(-0.05, 0.75, n.z * 0.7 + n.y * 0.35 + 0.35 * w) * 0.85)
+		var c := fur.lerp(back, Kit.ss(-0.05, 0.75, n.z * 0.7 + n.y * 0.35 + 0.35 * w) * 0.85)
 		c = c.lightened(maxf(0.0, 0.08 * w2)).darkened(maxf(0.0, -0.08 * w2))
 		if s.making == 2:
-			c = c.lerp(PAW, Kit.ss(0.168, 0.140, p.y))
+			c = c.lerp(pawc, Kit.ss(0.168, 0.140, p.y))
 			return Color(c.r, c.g, c.b, lerpf(1.0, 0.45, Kit.ss(0.150, 0.132, p.y)))
 		if p.y > 0.285 and p.z < 0.02:
 			# pale cheeks and chin, a pale ring round the eye, a darker line from the nose up between the ears
-			c = c.lerp(CREAM, Kit.ss(0.350, 0.318, p.y + 0.006 * w) * Kit.ss(-0.02, -0.06, p.z) * 0.80)
-			c = c.lerp(CREAM, (1.0 - Kit.ss(0.019, 0.032, Vector2(ax - 0.039, p.y - 0.361).length())) * Kit.ss(-0.03, -0.06, p.z) * 0.55)
-			c = c.lerp(BACK, (1.0 - Kit.ss(0.010, 0.024, ax)) * Kit.ss(0.345, 0.365, p.y) * 0.55)
+			c = c.lerp(cream, Kit.ss(0.350, 0.318, p.y + 0.006 * w) * Kit.ss(-0.02, -0.06, p.z) * 0.80)
+			c = c.lerp(cream, (1.0 - Kit.ss(0.019, 0.032, Vector2(ax - 0.039, p.y - 0.361).length())) * Kit.ss(-0.03, -0.06, p.z) * 0.55)
+			c = c.lerp(back, (1.0 - Kit.ss(0.010, 0.024, ax)) * Kit.ss(0.345, 0.365, p.y) * 0.55)
 			c = c.lerp(Color(0.86, 0.56, 0.46), (1.0 - Kit.ss(0.006, 0.020, Vector2(ax - 0.054, p.y - 0.330).length())) * Kit.ss(-0.04, -0.07, p.z) * 0.35)
 			return Color(c.r, c.g, c.b, 1.0)
 		if p.y < 0.040 and ax > 0.045 and p.z < 0.075:
-			return Color(PAW.r, PAW.g, PAW.b, 0.7).lerp(c, Kit.ss(0.026, 0.040, p.y))
+			return Color(pawc.r, pawc.g, pawc.b, 0.7).lerp(c, Kit.ss(0.026, 0.040, p.y))
 		# the tummy
-		c = c.lerp(CREAM, (1.0 - Kit.ss(0.70, 1.12, Vector2(p.x / 0.064, (p.y - 0.165) / 0.105).length() + 0.12 * w)) * Kit.ss(0.15, 0.60, -n.z) * 0.88)
+		c = c.lerp(cream, (1.0 - Kit.ss(0.70, 1.12, Vector2(p.x / 0.064, (p.y - 0.165) / 0.105).length() + 0.12 * w)) * Kit.ss(0.15, 0.60, -n.z) * 0.88)
 		return Color(c.r, c.g, c.b, 1.0)
 	s.flow = func(p: Vector3) -> Vector3:
 		if p.y > 0.300 and p.z < 0.0:
@@ -180,14 +204,14 @@ static func _make() -> Dictionary:
 		if p.y < 0.045 or (absf(p.x) > 0.040 and p.y < 0.165 and p.y > 0.120 and n.y < -0.4):
 			return 0.0
 		return 0.028, 12, 0.22)
-	_extras(g, s, false)
+	_extras(g, s, false, kin)
 	var f := Kit.Geo.new(r)
 	s.ao = 0.035
 	s.mesh(f, body, 0.0420, [Kit.box(Vector3(-0.2, 0.310, -0.3), Vector3(0.2, 0.6, 0.2))])
 	s.mesh(f, head, 0.0270)
 	s.mesh(f, body, 0.0260, [], 2)
 	_noodle(f, r)
-	_extras(f, s, true)
+	_extras(f, s, true, kin)
 	var meshes := []
 	var fars := []
 	for v in 3:
@@ -225,7 +249,11 @@ static func _noodle(g: Kit.Geo, r: Kit.Rig) -> void:
 			g.W[i * 4 + k] = w[k]
 
 
-static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool) -> void:
+static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool, kin := "") -> void:
+	var coat: Color = _coat[0]
+	var back: Color = _coat[1]
+	var cream: Color = _coat[2]
+	var pawc: Color = _coat[3]
 	var r := g.rig
 	var er := 0.0172
 	var dark := Color(0.030, 0.020, 0.016)
@@ -239,20 +267,24 @@ static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool) -> void:
 			for q: Array in [[Vector3(sx * -0.22, 0.44, 0), 0.24], [Vector3(sx * 0.30, -0.36, 0), 0.11]]:      # two spots of light
 				var gl := (dir + (q[0] as Vector3)).normalized()
 				g.egg(c + gl * er * 1.0, Vector3(q[1], q[1], 0.05) * er, Color(1, 1, 1), 6, 3, Basis.looking_at(gl, Vector3.UP).get_euler())
-			_lid(g, side, c, er * 1.13, dir, FUR.lerp(CREAM, 0.25))
-		# short round ears
-		Hooves.ear(g, ["Ear" + side, "Ear" + side], Vector3(sx * 0.052, 0.390, -0.010), Vector3(sx * 0.62, 1.0, 0.05), Vector3(sx * 0.35, 0.0, -1.0), 0.037, 0.0205,
-			[0.90, 1.04, 1.10, 1.06, 0.88, 0.42], Vector2(1.8, 1.05), BACK.lerp(FUR, 0.4), Color(0.545, 0.420, 0.345), BACK, 2 if few else 5, 3 if few else 4)
+			_lid(g, side, c, er * 1.13, dir, coat.lerp(cream, 0.25))
+		# short round ears (a koala's: big and fluffy, out to the sides; a wombat's: two little triangles)
+		var koala := kin == "koala"
+		Hooves.ear(g, ["Ear" + side, "Ear" + side], Vector3(sx * (0.062 if koala else 0.052), 0.384 if koala else 0.390, -0.010), Vector3(sx * (1.25 if koala else 0.62), 1.0, 0.05), Vector3(sx * 0.35, 0.0, -1.0),
+			{"koala": 0.066, "wombat": 0.036}.get(kin, 0.037), {"koala": 0.040, "wombat": 0.0215}.get(kin, 0.0205),
+			[0.90, 1.04, 1.10, 1.06, 0.88, 0.42] if kin != "wombat" else [1.0, 1.0, 0.92, 0.75, 0.5, 0.2], Vector2(1.8, 1.05) if not koala else Vector2(1.2, 0.8), back.lerp(coat, 0.4) if not koala else coat,
+			{"koala": Color(0.86, 0.82, 0.82), "wombat": Color(0.40, 0.30, 0.26)}.get(kin, Color(0.545, 0.420, 0.345)), back if not koala else cream, 2 if few else 5, 3 if few else 4)
 		# little dark fingers and toes
 		if not few:
 			for i in 3:
 				var x := sx * (WR.x + (i - 1) * 0.0082)
-				g.on("Hand" + side, 0.25).tube([Vector3(x, WR.y - 0.018, WR.z), Vector3(x, WR.y - 0.033, WR.z + 0.003)], [0.0048, 0.0022], PAW.darkened(0.15), 4, Vector3.ZERO, 1.0, false)
+				g.on("Hand" + side, 0.25).tube([Vector3(x, WR.y - 0.018, WR.z), Vector3(x, WR.y - 0.033, WR.z + 0.003)], [0.0048, 0.0022], pawc.darkened(0.15), 4, Vector3.ZERO, 1.0, false)
 			for i in 2:
-				g.on("ToeH" + side, 0.3).tube([Vector3(sx * (0.078 + (i - 0.5) * 0.017), 0.016, -0.084), Vector3(sx * (0.078 + (i - 0.5) * 0.018), 0.007, -0.108)], [0.0085, 0.0022], PAW.darkened(0.35), 4, Vector3.ZERO, 1.0, false)
+				g.on("ToeH" + side, 0.3).tube([Vector3(sx * (0.078 + (i - 0.5) * 0.017), 0.016, -0.084), Vector3(sx * (0.078 + (i - 0.5) * 0.018), 0.007, -0.108)], [0.0085, 0.0022], pawc.darkened(0.35), 4, Vector3.ZERO, 1.0, false)
 	# a button of a nose
 	var np := s.hit(Vector3(0, 0.3455, -0.4), Vector3(0, 0, 1))
-	g.on("Nose", 0.75).egg(np + Vector3(0, 0, 0.0015), Vector3(0.0125, 0.0090, 0.0075), Color(0.045, 0.035, 0.035), 6 if few else 10, 3 if few else 5)
+	var button: Vector3 = {"koala": Vector3(0.0175, 0.0245, 0.0120), "wombat": Vector3(0.0235, 0.0155, 0.0095)}.get(kin, Vector3(0.0125, 0.0090, 0.0075))
+	g.on("Nose", 0.75).egg(np + Vector3(0, 0.010 if kin == "koala" else 0.0, 0.0015), button, Color(0.045, 0.035, 0.035), 6 if few else 10, 3 if few else 5)
 	# the smile: from cheek to cheek, up at both ends
 	var line := []
 	var rad := []
@@ -274,13 +306,15 @@ static func _extras(g: Kit.Geo, s: Kit.Sculpt, few: bool) -> void:
 				g.B[i * 4 + k] = (bw[0] as PackedInt32Array)[k]
 				g.W[i * 4 + k] = (bw[1] as PackedFloat32Array)[k]
 		g.on("Nose", 0.1).tube([np + Vector3(0, -0.007, 0.001), s.hit(Vector3(0, 0.330, -0.4), Vector3(0, 0, 1)) + Vector3(0, 0, -0.0004), line[6]], [0.0013, 0.0013, 0.0016], Color(0.13, 0.075, 0.060), 3, Vector3.ZERO, 1.0, false)
-		for sx: float in [-1.0, 1.0]:              # whiskers
+		for sx: float in ([-1.0, 1.0] if kin != "koala" else []):              # whiskers
 			for i in 3:
 				var p := s.hit(Vector3(sx * 0.024, 0.337 - i * 0.0045, -0.4), Vector3(0, 0, 1))
 				var d := Vector3(sx, 0.16 - i * 0.20, -0.22).normalized()
 				Hooves.blade(g, p, d, Vector3(0, 0.3, -1).normalized(), 0.052, 0.0007, Color(0.90, 0.86, 0.80, 0.3), Color(0.95, 0.92, 0.88, 0.3), PackedInt32Array([r.id("Nose"), 0, 0, 0]), PackedFloat32Array([1, 0, 0, 0]), 0.10)
+	if kin != "":                      # (those two haven't got one to speak of)
+		return
 	# the tail
-	var fur := Color(BACK.r, BACK.g, BACK.b, 0.95)
+	var fur := Color(back.r, back.g, back.b, 0.95)
 	g.rope(["Root", "Tail1", "Tail1", "Tail2", "Tail2", "Tail3", "Tail3"], [Vector3(0, 0.078, 0.090), Vector3(0, 0.060, 0.120), Vector3(0, 0.043, 0.147), Vector3(0, 0.029, 0.175), Vector3(0, 0.021, 0.205), Vector3(0, 0.016, 0.238), Vector3(0, 0.013, 0.292)],
 		[0.0230, 0.0165, 0.0138, 0.0118, 0.0102, 0.0088, 0.0030], [fur], 3 if few else 5, 0.04)
 
@@ -524,8 +558,8 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	var spots: Array = a["spots"]
 	(spots[0] as Node3D).transform = Transform3D(Basis(hq), hold * k)
 	var hh := ps.q[B["Head"]]
-	(spots[1] as Node3D).transform = Transform3D(Basis(hh), (ps.p[B["Head"]] + hh * (_made["top"] as Vector3)) * k)
-	(spots[2] as Node3D).transform = Transform3D(Basis(cq), (cp + cq * (_made["medal"] as Vector3)) * k)
+	(spots[1] as Node3D).transform = Transform3D(Basis(hh), (ps.p[B["Head"]] + hh * (a["top"] as Vector3)) * k)
+	(spots[2] as Node3D).transform = Transform3D(Basis(cq), (cp + cq * (a["medal"] as Vector3)) * k)
 
 
 ## A hind foot while it spins round in the air: the workshop's plant(), turned with the body.

@@ -41,8 +41,10 @@ const FIRMS := [
 	["", Color(0.80, 0.10, 0.07), CREAM, "", CREAM],
 	["", Color(0.40, 0.44, 0.46), CREAM, "", CREAM],
 	["FRAGILE", Color(0.96, 0.82, 0.10), Color(0.70, 0.06, 0.05), "glass", Color(0.70, 0.06, 0.05)],        # what hangs from the cranes
+	["TOYS", Color(0.42, 0.10, 0.46), Color(0.98, 0.84, 0.30), "star", Color(0.98, 0.84, 0.30)],            # there are no toys in them (toy_box.gd)
 ]
 const FRAGILE := 19
+const TOYS := 20
 
 
 static func _k(c: Color, kind: int) -> Color:

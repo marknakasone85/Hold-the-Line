@@ -27,8 +27,11 @@ const WHO := {
 	"kangaroo": {"who": "the kangaroo", "does": "She kicks soldiers over, and hops off with your bomb packs.", "you": "Look at a soldier or at a gold mark and press F.", "f": "send Matilda", "did": "jobs done: %d", "row": "Kicks and parcels from Matilda"},
 	"elephant": {"who": "the elephant", "does": "She pushes over trucks and armoured cars, and clears the road.", "you": "Look at a truck and press F.", "f": "send Lotus to push", "did": "pushed away: %d", "row": "Trucks Lotus pushed away"},
 	"snow_monkey": {"who": "the snow monkey", "does": "He steals the keys for the locked doors on the train.", "you": "Look at a locked door and press F.", "f": "Momo gets the key", "did": "keys stolen: %d", "row": "Keys Momo stole"},
+	"quokka": {"who": "small and round", "does": "You let their friends out. Now they bring you grenades!", "you": "Walk up to one: the grenade is yours. Throw it with G.", "f": "", "did": "", "row": ""},          # (level 9, besides Matilda)
 	"polar_bear": {"who": "the polar bear", "does": "He ROARS, and every soldier near him runs away.", "you": "When soldiers are near, press F. While they run: go, or shoot.", "f": "send Snowball to roar", "did": "chased away: %d", "row": "Soldiers Snowball chased away"},
 }
+
+const HEADS := {"quokka": {"head": Vector3(0, 0.345, -0.10), "size": 0.3}}          # (who isn't in the goodbyes' own list)
 
 var game: Node
 var hud: CanvasLayer
@@ -37,6 +40,7 @@ var film := {}                     # {node, at, t, secs, pos, words}: the camera
 var _face_of := ""
 var _studio: SubViewport = null
 var _met := {}                     # kind -> it has been introduced
+var showing := ""                  # whose big card it is
 var _meet_t := 0.0                 # the big card is there for this long still
 var bottom := 0.0                  # where it ends: a banner goes under it
 var ready_for := 0.0               # seconds since it could go again
@@ -103,11 +107,16 @@ func _process(dt: float) -> void:
 	elif bool(_now["meet"]) and bool(_now["card"]) and not _met.has(_now["kind"]) and game.playing and Settings.line_help and hud.quiet() and film.is_empty():
 		_met[_now["kind"]] = true
 		_meet_t = MEET
+		showing = str(_now["kind"])
 		print("LINE meet %s: %s | %s" % [_now["name"], row().get("does", ""), row().get("you", "")])
 
 
 func meeting() -> bool:
 	return _meet_t > 0.0
+
+
+func has_met(kind: String) -> bool:
+	return _met.has(kind)
 
 
 ## It has just done something for you: said once, in the middle, and on its card for a while.
@@ -135,9 +144,9 @@ func _photo(kind: String) -> void:
 	if is_instance_valid(_studio):
 		_studio.queue_free()
 		_studio = null
-	if DisplayServer.get_name() == "headless" or not Farewell.WHO.has(kind):
+	if DisplayServer.get_name() == "headless" or not Farewell.WHO.has(kind) and not HEADS.has(kind):
 		return
-	var w: Dictionary = Farewell.WHO[kind]
+	var w: Dictionary = Farewell.WHO.get(kind, HEADS.get(kind))
 	_studio = SubViewport.new()
 	_studio.size = Vector2i(192, 192)
 	_studio.own_world_3d = true
@@ -165,7 +174,7 @@ func _photo(kind: String) -> void:
 	var s: float = float(w["size"])
 	cam.fov = 32.0
 	cam.near = 0.02
-	var from: Array = {"pigeon": [0.40, 0.55], "giant_rat": [0.46, 0.75], "elephant": [4.3, 0.30], "gorilla": [1.55, 0.35]}.get(kind, [0.35 + s * 0.95, 0.55])          # how far away, how much from the side
+	var from: Array = {"pigeon": [0.40, 0.55], "giant_rat": [0.46, 0.75], "elephant": [4.3, 0.30], "quokka": [0.52, 0.42], "gorilla": [1.55, 0.35]}.get(kind, [0.35 + s * 0.95, 0.55])          # how far away, how much from the side
 	cam.position = head + Vector3(float(from[1]), 0.16, -1.0).normalized() * float(from[0])
 	cam.look_at_from_position(cam.position, head + Vector3(0, -0.04 * s, 0.10 * s), Vector3.UP)
 	cam.current = true
@@ -255,7 +264,7 @@ func paint_name(sz: Vector2) -> void:
 	if _now.is_empty() or game.me.ads > 0.5:
 		return
 	for o in _now.get("more", []):                # the others who came along (level 13)
-		name_over(sz, o[0], float(o[2]), str(o[1]), "", false)
+		name_over(sz, o[0], float(o[2]), str(o[1]), str(o[3]) if o.size() > 3 else "", o.size() > 4 and o[4])
 	if bool(_now["tag"]):
 		name_over(sz, _now["node"], float(_now["high"]), str(_now["name"]), str(_now["tell"]), _now["busy"])
 
@@ -289,9 +298,41 @@ func watch(n: Node3D, at: Vector3, secs: float, words: String, whom: Vector3) ->
 	print("LINE a scene with %s: %s" % [game.mission.animal_name, words])
 
 
+## The same from one certain place, looking at one certain point (nobody of yours stands in the way: whoever would isn't drawn meanwhile).
+func watch_from(n: Node3D, from: Vector3, look: Vector3, secs: float, words: String) -> void:
+	watch(n, look, secs, words, look)
+	if not film.is_empty():
+		film["pos"] = from
+		film["look"] = look
+
+
+func _clear_view(on: bool) -> void:
+	for u in game.fighters:
+		if u.team != 1:
+			continue
+		var in_way := false
+		if on:
+			var a := Vector2(film["pos"].x, film["pos"].z)
+			var b := Vector2(film["look"].x, film["look"].z)
+			var p := Vector2(u.global_position.x, u.global_position.z)
+			in_way = p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b + (b - a).normalized() * 1.2)) < 1.25
+		if in_way and not u.has_meta("aside"):
+			u.set_meta("aside", u.visible)
+			u.visible = false
+		elif not in_way and u.has_meta("aside"):
+			u.visible = u.get_meta("aside")
+			u.remove_meta("aside")
+
+
+func _over() -> void:
+	if film.has("look"):
+		_clear_view(false)
+	film = {}
+
+
 func skip() -> void:
 	if float(film.get("t", 0.0)) > 0.4:
-		film = {}
+		_over()
 
 
 func camera(dt: float) -> bool:
@@ -300,10 +341,17 @@ func camera(dt: float) -> bool:
 	var n = film["node"]
 	film["t"] += dt
 	if float(film["t"]) > float(film["secs"]) or not is_instance_valid(n) or game.mission.done or not game.me.active():
-		film = {}
+		_over()
 		return false
 	var cam: Camera3D = game.cam
 	var t: float = film["t"]
+	if film.has("look"):
+		_clear_view(true)
+		var k := smoothstep(0.0, 1.0, t / float(film["secs"]))
+		cam.global_position = (film["pos"] as Vector3).lerp(film["look"], 0.16 * k)
+		cam.look_at((film["look"] as Vector3).lerp(n.global_position + Vector3(0, 0.3, 0), 0.25 if n.global_position.distance_to(film["look"]) < 3.0 else 0.0), Vector3.UP)
+		cam.fov = lerpf(48.0, 42.0, k)
+		return true
 	var s: float = float((Farewell.WHO.get(game.mission.animal_kind, {}) as Dictionary).get("size", 1.0))
 	if film["air"]:                                  # behind it and above, looking down where it looks
 		var f: Vector3 = -n.global_basis.z

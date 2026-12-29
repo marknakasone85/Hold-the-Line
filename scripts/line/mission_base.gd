@@ -318,6 +318,21 @@ func hands_off(_u: Node) -> bool:
 	return false
 
 
+## An enemy the level counts by itself (not in _mine), and who has to stay where he is: nobody tidies him away.
+func keeps(_u: Node) -> bool:
+	return false
+
+
+## An enemy wants to go there. A level may keep him out of a place: then he goes where this says.
+func may_go(_u: Node, where: Vector3) -> Vector3:
+	return where
+
+
+## Somebody of your squad (never you) can't get a clean shot at that one from where he is: he leaves it.
+func no_shot(_who: Node, _at: Node) -> bool:
+	return false
+
+
 ## Nothing may happen to that one now (everybody is watching what does).
 func spared(_u: Node) -> bool:
 	return false
@@ -1289,7 +1304,7 @@ func _sweep(dt: float) -> void:
 	_sweep_t = 4.0
 	var me: Vector3 = game.me.global_position
 	for u in game.foes():
-		if u.brain == null or u in _mine or u.global_position.distance_to(me) < 55.0:
+		if u.brain == null or u in _mine or keeps(u) or u.global_position.distance_to(me) < 55.0:
 			continue
 		if game.squad().any(func(f): return f.global_position.distance_to(u.global_position) < 40.0):
 			continue

@@ -350,7 +350,7 @@ func take_over(f: Node) -> void:
 ## (Only the brains ask this. Whoever the sloth is after belongs to the sloth: your squad doesn't spoil it.)
 func enemies_of(u: Node) -> Array:
 	var p: Vector3 = u.global_position
-	var out := fighters.filter(func(o): return o.team != u.team and o.alive and not o.downed and not (u.team == 1 and mission.hands_off(o)))
+	var out := fighters.filter(func(o): return o.team != u.team and o.alive and not o.downed and not (u.team == 1 and (mission.hands_off(o) or mission.no_shot(u, o))))
 	out.sort_custom(func(a, b): return p.distance_squared_to(a.global_position) < p.distance_squared_to(b.global_position))
 	return out
 

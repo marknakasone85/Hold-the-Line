@@ -44,6 +44,9 @@ wearing boots. Find them, tie them up, and take them with you. Alive, and compla
 snow, Tumbo and his family take walls apart, Matilda the kangaroo kicks soldiers over, Carmen the llama spits. Each one shows you what it can do the
 first time it helps. They can't be hurt, they each get a medal, and afterwards they live in your team room.
 
+**NO PEEKING.** That's what it says on three boxes in the port. Somebody is knocking inside. Let the quokkas out, and they'll bring you things for the rest
+of the day, one present at a time.
+
 <img src="screenshots/hold/duchess.jpg" width="60%" alt="The fire team says goodbye to a camel with a medal"> *"She's chewing my sleeve."*
 
 ## Monster Hunt

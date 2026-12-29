@@ -240,6 +240,11 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   snow, ice. A shot from the side leaves a groove; cars, trucks and helicopters carry their own; grenades leave splinters (`shrapnel`). `place_base.wall_of()` says what a house's wall is really made of (its solid
   body only says "stone"): sound and splinters follow it. Traps: `PROJECTION_MATRIX[1][1]` is negative (use abs), and an instance uniform vec4 needs a Vector4, a Color is changed on the way.
   Tests and pictures: `scripts/dev/scars_show.gd` (boards; `--shoot --kinds=`; `--cars`), `gfx_bench.gd --what=scars`. Headless draws none, so look at pictures.
+- **Level 9: storm the cranes, open the TOYS boxes** (2026-12-29, both the owner's ideas; his words and how it's built: `design/LEVELS.md`): eight on each crane, once, never again; the squad storms up with
+  you; then three boxes with smuggled quokkas, wallabies, a wombat and a koala, which is why the quokkas bring you grenades (`toy_box.gd`, `quokkas.gd`). New hooks in `mission_base.gd` for any level: `keeps(u)` (an enemy
+  who isn't in `_mine` and must not be tidied away by `_sweep`: the cranes were empty after 4 s without it), `no_shot(who, at)`, `may_go(u, where)`; `brain.low`; `helper.watch_from(node, from, look, secs, words)`: a scene from
+  one certain place, whoever of yours stands in the way isn't drawn. An animal that only hops on the ground must never be sent up somewhere: `_kick_at` stayed set, and everybody left that enemy to her for ever.
+  Tests: `scripts/dev/crane_check.gd`, `scripts/dev/toys_check.gd`, both with the real keys; `wire_check.sh toys`.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

@@ -55,6 +55,7 @@ for n in range(1, 14):
 TESTS["string"] = ["the rat's green string through the minefield", 45, HOST + " --people=2 --line-level=4 --line-step=1", [JOIN], [0]]
 TESTS["sloth"] = ["Flash shows you what he does, and both of you see it", 60, HOST + " --people=2 --line-level=7 --line-step=2 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["driver"] = ["the last bulldozer, and the driver behind you", 420, HOST + " --people=2 --line-level=7 --line-step=5 --farewell", [JOIN + " --farewell"], [0]]
+TESTS["toys"] = ["the boxes that say TOYS, and what the quokkas bring", 300, HOST + " --people=2 --line-level=9 --line-step=3 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --line-level=7 --line-step=7 --farewell", [JOIN + " --farewell"], [0]]
 # the animals (helper.gd): both are told what it's for, whoever sends it sees it at work, both hear what it has done
 ANIMALS = {"pip": ("Pip", 2, 2), "bruno": ("Bruno", 3, 3), "matilda": ("Matilda", 9, 3), "carmen": ("Carmen", 8, 2), "lotus": ("Lotus", 10, 3), "snowball": ("Snowball", 12, 2)}
@@ -249,6 +250,8 @@ def run(name, port):
             over += 1
             if over > 6:          # both have seen the end: that's all
                 break
+        if name == "toys" and Log(paths[0]).has("STEP 4 "):
+            break
         if name.startswith("catch_") and all("LINE the arrest is over" in Log(x).text for x in paths):
             over += 1
             if over > 10:          # and a while with him behind you
@@ -311,6 +314,16 @@ def judge(name, h, f, fs):
         ok("and then the game goes on for both", all(len(a) == 1 and 10.0 < a[0] < 15.0 for a in t), str(t))
         ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))
         compare(h, f)
+        things(h, f)
+    if name == "toys":
+        o = [re.findall(r"LINE box (\d) is open, the (\d)\. one", x.text) for x in (h, f)]
+        ok("three boxes, open on both, in the same order", len(o[0]) == 3 and o[0] == o[1], str(o))
+        n = [(x.count("LINE a scene with Matilda: %s" % w), x.count("LINE a friend let them out: %s" % w)) for w in ["Quokkas!", "Wallabies!", "A wombat!"] for x in (h, f)]
+        ok("whoever opens one sees them come out, the other reads who it was", all(a + b == 1 for a, b in n) and sum(a for a, b in n) in [2, 3], str(n))
+        ok("both see the first card of the quokkas", h.has("LINE meet The quokkas") and f.has("LINE meet The quokkas"))
+        ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))
+        compare(h, f)
+        smooth(f)
         things(h, f)
     if name == "driver":
         ok("on with the next step", h.has("STEP 6 ") and any(r["step"] == 6 for r in f.rows.values()))

@@ -26,6 +26,7 @@ var known := Vector3.INF          # where we think it is
 var tactic := ""                  # what it's doing now (for the test line): "cover" "peek" "flank" "push" "run" "help"
 var helping: Node = null
 var holding := Vector3.INF        # the squad: "hold this spot"
+var low := false                 # keeps his head down and waits until he's told (a mission's business)
 var rush := false                # no more hiding: straight at them (the last of a wave)
 var order := Vector3.INF          # the squad: your own place there (orders.gd)
 var order_look := Vector3.ZERO
@@ -117,6 +118,11 @@ func step(dt: float) -> void:
 		me.ctl["fire"] = false
 		me.ctl["crouch"] = false
 		me.ctl["pitch"] = 0.12 * sin(game.clock * 2.0)
+		return
+	if low:
+		me.ctl["move"] = Vector2.ZERO
+		me.ctl["fire"] = false
+		me.ctl["crouch"] = true
 		return
 	_t -= dt
 	if _t <= 0.0:
@@ -562,6 +568,8 @@ func _spot_by(base: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- getting there
 func _go(where: Vector3, fast: bool) -> void:
+	if me.team == 0:
+		where = game.mission.may_go(me, where)
 	me.ctl["sprint"] = fast
 	if fast:
 		me.ctl["crouch"] = false

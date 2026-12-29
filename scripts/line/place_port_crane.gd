@@ -34,6 +34,42 @@ static func lever(c: Array) -> Array:
 	return [float(c[0]) + TX - TW + float(CAB[0]) * 0.5 - 0.2, float(c[1]) + TY + 1.5, Q + UP]
 
 
+## Where the eight are who hold it: two at the windows towards the pier, one in front of the door, the others keep low in the middle of the cabin.
+## [where, which way they look], in the plan's metres and the world's directions.
+static func perches(c: Array) -> Array:
+	var ty := float(c[1]) + TY
+	var wx := float(c[0]) + TX - TW
+	var x0 := wx + float(CAB[0])
+	var y0 := ty + float(CAB[1])
+	var y1 := ty + float(CAB[3])
+	var f := Q + UP
+	var north := Vector3(0, 0, -1)
+	var door := Vector3(1, 0, 0)
+	return [[[x0 + 2.9, y1 - 0.65, f], north], [[x0 + 1.3, y1 - 0.65, f], north], [[wx - 1.7, ty + 0.75, f], door], [[x0 + 4.4, y0 + 0.75, f], Vector3(0, 0, 1)], [[x0 + 2.6, ty + 1.5, f], north],
+		[[wx - 0.7, ty + 1.95, f], door], [[wx - 0.7, ty - 0.55, f], door], [[wx - 2.0, ty + 2.4, f], door]]
+
+
+## And where the last three of them go when you're on the stairs: a landing each, from the top down, looking at whoever comes up.
+static func landings(c: Array) -> Array:
+	var tx := float(c[0]) + TX
+	var ty := float(c[1]) + TY
+	var south := Vector3(0, 0, 1)
+	return [[[tx - 0.85, ty + TL - 0.6, Q + RISE * 9.0], south], [[tx + 0.85, ty + 0.6, Q + RISE * 8.0], -south], [[tx - 0.85, ty + TL - 0.6, Q + RISE * 7.0], south]]
+
+
+## The middle of the stairs, h metres over the quay.
+static func stairs_at(c: Array, h: float) -> Array:
+	h = clampf(h, 0.0, UP - 0.01)
+	var k := int(h / RISE)
+	var on := h / RISE - k
+	return [float(c[0]) + TX + (-0.87 if k % 2 == 0 else 0.87), float(c[1]) + TY + LAND + RUN * (on if k % 2 == 0 else 1.0 - on), Q + h]
+
+
+## In front of the way in, at the foot of the stairs.
+static func way_in(c: Array) -> Array:
+	return [float(c[0]) + TX + TW + 0.9, float(c[1]) + TY + 0.75, Q]
+
+
 static func _beam(p, a: Vector3, b: Vector3, w: float, h: float, col: Color) -> void:
 	var d := (b - a).normalized()
 	var side := d.cross(Vector3.UP).normalized() if absf(d.y) < 0.99 else Vector3.RIGHT

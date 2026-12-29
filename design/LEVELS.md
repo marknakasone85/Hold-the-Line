@@ -44,7 +44,7 @@ at Dawn) is the example: the owner played it and said "level 1 was great".
 | 6 | canyon | 300 x 220 | on foot down a gorge | rooms cut into the cliffs on three floors | the drone hangar | **drones**, a **sandstorm**; a **camel** carries the big charge |
 | 7 | jungle | 260 x 240 | a river boat | stilt village, camp, tunnels under it | bulldozers and the fuel store | **traps and tunnels**, sound more than sight; a **sloth** as spy |
 | 8 | bigdig | 280 x 260 | a mine train | terraces down a giant pit, crusher, workshops | explosives store, the great digger | **height**: always shooting up or down; a **llama** distracts guards |
-| 9 | port | 280 x 220 | a boat to the pier | a maze of containers, cranes to climb | the ship's bridge: safe; fuel tanks | **climbing cranes**, containers that fall; a **kangaroo**: kicks soldiers over, fast charges |
+| 9 | port | 280 x 220 | a boat to the pier | a maze of containers, cranes to storm (eight enemies on each) | three boxes with smuggled animals; fuel tanks; the ship's bridge: safe | **storming cranes**, containers that fall; a **kangaroo**: kicks soldiers over, fast charges; **quokkas** bring you grenades |
 | 10 | bridge | 260 x 200 | a truck in the rain | hold both ends of a bridge, wave after wave | blow it up at the last moment | **holding for long**, the blueprint: you place sandbags and guns; an **elephant** clears wrecks |
 | 11 | train | 320 x 160 | skis or a snow sledge | village and station; then the train itself, wagon by wagon | stop it on the bridge | **fighting inside a moving train**; a **snow monkey** steals the keys |
 | 12 | lightsout | 240 x 240 | a submarine's hatch in the ice | cut the generators, then the lab in the dark | the lab; something gets loose | **night vision and thermal** (N); a **polar bear** |
@@ -121,6 +121,31 @@ Flash does; elsewhere one line of text was on the screen for ten seconds, and th
 A new animal needs a row in `helper.gd WHO`, and `_helper()` in its mission for what's different there. Two things came to light: Matilda had
 nothing to do until the fuel tanks (now she kicks soldiers over, all through the level), and Carmen's spit was never drawn.
 Test, with the real F key: `scripts/dev/helper_check.gd --line-level=N`.
+
+## Level 9: storm the cranes, open the boxes (the owner's ideas, 2026-12-29)
+
+**The cranes** ("add some bad guys at the top? Like 8 on each crane and your team has to storm up", with "they have the high ground" and "a tactical
+advantage" on the radio; "just don't make a bunch of people respawn up there"; "8 hostiles detected at the top of crane, as you're going up the
+stairs"). `mission_port.gd` "the cranes":
+- Eight on each, there from the start of the step, once. Nobody ever comes back up there, not after a restart either, and nobody from the quay runs up
+  behind you (`may_go`): that looked as if new ones had come. (Mind the spots in mid-air next to somebody up there: the nearest place to stand is the stairs.)
+- Two shoot from the windows in turn (up for 2 s, down for 3), the others keep low where nobody sees them from the ground (`brain.low`). When you're on the
+  stairs, three come down to meet you, one to each of the upper landings.
+- Your squad goes up with you, the gunner in front (`_storm`), and leaves the ones on top alone till it's on the stairs (`no_shot`), or it would do the job
+  from the ground. The number on the radio is the real one: whoever picks somebody off through a window hears "seven".
+- The lever only when nobody's left up there. Test: `scripts/dev/crane_check.gd` (real keys; `--looks=` for pictures).
+
+**The boxes that say TOYS** ("the quokka bringing stuff didn't seem clear... maybe for the story they break open containers that are being used to illegally
+export their marsupial friends for evil means and save them at the port"). They came while you were busiest, with something tiny in their paws, and
+nobody said why. Now, `toy_box.gd`:
+- When the quay is yours it's quiet, and somebody knocks: three purple boxes, eyes behind bars, NO PEEKING on the doors. No hurry, nobody comes before all
+  three are open. E breaks the lock; you see from close by who comes out: quokkas; wallabies, with Matilda's little sister Tilly (that's why Matilda is
+  here, and why she kicks so hard); a wombat with a koala asleep on his back.
+- Then the Admiral wants his boxes back (that's the attack on the quay), and the quokkas help **because you let their friends out**: a scene with the first
+  present, their own card, "A GRENADE FOR YOU" over each one that carries something, "+1 GRENADE from a quokka" when you have it. Later in the level they
+  come when you've nearly run out.
+- They wait behind the boxes till it's quiet, nobody can hurt them, and all of them are there at the goodbye. Test: `scripts/dev/toys_check.gd`.
+- Koala and wombat are the quokka's model in another coat (`models_animal_quokka.gd build(3)` and `build(4)`; pictures: `scripts/dev/marsupials_show.gd`).
 
 ## Goodbye to the animals (the owner's idea)
 

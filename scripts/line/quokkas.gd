@@ -11,12 +11,13 @@ const MANY := 3                      # on their way at the same time
 const EVERY := 5.0                   # seconds between two of them
 const TAKE := 1.7                    # so near you have it
 const POCKET := 3                    # so many more than your kit carries
-const LINES := ["A quokka brought you a grenade!", "Special delivery, with a smile!", "Thank you, little one!", "One grenade, slightly furry"]
+const LINES := ["Thank you, little one!", "Special delivery, with a smile!", "It says thank you, too.", "One grenade, slightly furry"]
 
 var game: Node
 var on := false
 var play := false
 var given := 0
+var wait_till := -1.0                # nobody gives anything away before that (you're just seeing the first one from close by)
 var list: Array = []
 var _next := 1.5
 var _said := {}
@@ -65,7 +66,11 @@ func _process(dt: float) -> void:
 	if game == null or game.me == null or game.wire and not game.wire.host:
 		return
 	_full_t = maxf(0.0, _full_t - dt)
-	if on and game.playing and list.filter(func(q): return q["state"] != "home").size() < MANY:
+	if on:                                         # no more playing: off to fetch something (they took the places of the ones who bring things)
+		for q in list:
+			if q["state"] == "plays":
+				_leave(q)
+	if on and game.playing and list.filter(func(q): return q["state"] in ["coming", "offers"]).size() < MANY:
 		_next -= dt
 		if _next <= 0.0:
 			_next = EVERY * randf_range(0.8, 1.25)
@@ -113,7 +118,7 @@ func _send(carries := true) -> void:
 	q["t"] = 0.0
 	if carries and not _said.has("tip"):
 		_said["tip"] = true
-		game.hud.tip("quokkas", "Quokkas are bringing you grenades! Walk up to one and it's yours. G throws it.", 10.0)
+		game.hud.tip("quokkas", "The quokkas you let out are bringing you grenades! Walk up to one and it's yours. G throws it.", 10.0)
 
 
 ## A spot a few hops from you.
@@ -164,7 +169,7 @@ func _grenade() -> Node3D:
 	mat.roughness = 0.5
 	mat.emission_enabled = true
 	mat.emission = Color(1.0, 0.78, 0.25)
-	mat.emission_energy_multiplier = 0.22
+	mat.emission_energy_multiplier = 0.28
 	var a := MeshInstance3D.new()
 	var s := SphereMesh.new()
 	s.radius = 0.036
@@ -181,6 +186,19 @@ func _grenade() -> Node3D:
 	b.material_override = mat
 	b.position.y = 0.053
 	n.add_child(b)
+	var ring := MeshInstance3D.new()          # the pin's ring, so that you see at once what it is
+	var t := TorusMesh.new()
+	t.inner_radius = 0.013
+	t.outer_radius = 0.018
+	ring.mesh = t
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.85, 0.82, 0.70)
+	steel.metallic = 0.6
+	steel.roughness = 0.35
+	ring.material_override = steel
+	ring.position = Vector3(0.026, 0.062, 0)
+	ring.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	n.add_child(ring)
 	return n
 
 
@@ -202,10 +220,11 @@ func _one(q: Dictionary, dt: float) -> void:
 			elif d < 1.9:
 				q["state"] = "offers"
 				q["t"] = 0.0
+				if game.mission.has_method("first_gift"):
+					game.mission.first_gift(list.find(q), me)
 				if not _said.has("hello") and game.mission.has_method("say"):
 					_said["hello"] = true
-					game.mission.say("medic", "Is that a rat? It's... smiling at me.", "", n.global_position, 0.6)
-					game.mission.say("engineer", "That's a quokka. Say thank you and take the grenade.", "", n.global_position, 0.6)
+					game.mission.say("engineer", "It's holding out a grenade. Say thank you and take it.", "", n.global_position, 0.6)
 			else:
 				want = 4.6 if d > 6.0 else 3.2
 		"offers":
@@ -215,7 +234,7 @@ func _one(q: Dictionary, dt: float) -> void:
 			if d > 3.4:                            # you've walked on: after you
 				q["state"] = "coming"
 				st["offer"] = 0.0
-			elif d < TAKE and me.active() and float(q["t"]) > 0.25:
+			elif d < TAKE and me.active() and float(q["t"]) > 0.25 and game.clock > wait_till:
 				_give(q)
 			elif float(q["t"]) > 25.0 and d > 2.2:
 				_leave(q)
@@ -263,7 +282,7 @@ func _give(q: Dictionary) -> void:
 	var me: Node = _whose(q)
 	if me != game.me:                              # a friend's pockets are on the friend's computer
 		game.wire.tell_to(me.peer, "got", ["grenade"])
-		game.note_for(me.uid, LINES[given % LINES.size()])
+		game.note_for(me.uid, "+1 GRENADE from a quokka! " + LINES[given % LINES.size()])
 		given += 1
 		q["grenade"].visible = false
 		q["state"] = "happy"
@@ -279,6 +298,7 @@ func _give(q: Dictionary) -> void:
 	given += 1
 	q["grenade"].visible = false
 	game.bank.play_flat("reload/rifle_b", 0.0, 1.3)
+	game.hud.got("grenade", "+1 GRENADE from a quokka")
 	game.hud.note(LINES[(given - 1) % LINES.size()])
 	if given == 5 and game.mission.has_method("say"):
 		game.mission.say("heavy", "I want one. Not the grenade. The quokka.", "", me.global_position, 0.4)

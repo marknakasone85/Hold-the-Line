@@ -10,8 +10,9 @@ extends "res://scripts/line/place_base.gd"
 ##
 ## THINGS THE MISSION CHANGES
 ##   fell("crane0" / "crane1")            what hangs from that crane falls on the trucks under it and bursts (1.3 s; rubber ducks)
+##   open_toys(i, show)                   the doors of a box that says TOYS swing open (0..2; the plan's "stacks" with "toys+" / "toys-": which end)
 ##   fell("tank0" .. "tank2")             a fuel tank is torn open and black. wreck("tank", i): the same
-## SPOTS of its own: crane0, crane1 (at the levers), drop0, drop1 (between the trucks), tanks (where you stand to plant a bomb).
+## SPOTS of its own: crane0, crane1 (at the levers), perch0, perch1 (the crews on top: [where, look]), crane_door0, crane_door1, drop0, drop1 (between the trucks), tanks (where you stand to plant a bomb).
 ## The plan's "quokkas" lie 1.25 m in front of its "nests": move both together. A point of "water" needs its height (0) too: without
 ## it it lies on the sea bed, and the boat never arrives.
 ## Stairs steeper than 0.74 (metres up for each metre along) are lost to the walking map here, and so are rings of narrow stairs.
@@ -39,7 +40,7 @@ var _spills: Array = []                    # what bursts out, while it flies: {m
 
 
 func nav_version() -> int:
-	return 1
+	return 2
 
 
 func _make_ground() -> Ground:
@@ -82,6 +83,9 @@ func _own_nodes() -> void:
 	props["loads"] = []
 	for i in (plan["cranes"] as Array).size():
 		props["loads"].append(_load(i))
+	props["toys"] = []
+	for xf: Transform3D in out.toy_boxes:
+		props["toys"].append(_toy_doors(props["toys"].size(), xf))
 	props["tanks"] = []
 	for i in (plan["tanks"] as Array).size():
 		props["tanks"].append(_tank(i))
@@ -166,6 +170,139 @@ func _load(i: int) -> Node3D:
 ## Where a half ends up: on a truck, its torn end on the ground. s = -1: the north one.
 static func _half(s: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, 0.10 * s) * Basis(Vector3.RIGHT, -0.26 * s), Vector3(0.2 * s, 1.0, HALF * s))
+
+
+# ================================================================ the boxes that say TOYS
+## Two doors with bars at the height of a small animal's eyes, and eyes behind them; air holes; one big lock. Shut, they're a wall.
+func _toy_doors(i: int, xf: Transform3D) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Toys%d" % i
+	add_child(n)
+	n.transform = xf
+	var col: Color = Boxes.FIRMS[Boxes.TOYS][1]
+	var c := Boxes._k(col, Paint.FLAT)
+	var steel := Boxes._k(Color(0.62, 0.62, 0.58), Paint.FLAT)
+	var dark := Boxes._k(Color(0.015, 0.013, 0.02), Paint.FLAT)
+	var ink := Boxes._k(Boxes.FIRMS[Boxes.TOYS][2], Paint.FLAT)
+	for s: float in [1.0, -1.0]:                                        # s = 1: the door whose hinges are at +z
+		var m := Kit.Geo.new()
+		var wide := 1.245                                                # (they hang on the outside, and open right round, flat against the box)
+		var mid := -s * wide * 0.5
+		m.day = Vector2(1.0, 0.25)
+		m.obox(Transform3D(Basis(), Vector3(-0.03, 1.28, mid)), Vector3(0.055, 2.30, wide - 0.01), c)
+		for b: float in [0.26, 0.76]:                                   # locking bars
+			m.obox(Transform3D(Basis(), Vector3(0.02, 1.28, -s * wide * b)), Vector3(0.045, 2.34, 0.036), steel)
+		m.obox(Transform3D(Basis(), Vector3(0.004, 0.52, mid)), Vector3(0.012, 0.36, 0.72), dark)          # where somebody looks out
+		for b in 6:
+			m.obox(Transform3D(Basis(), Vector3(0.022, 0.52, mid + (b - 2.5) * 0.125)), Vector3(0.022, 0.38, 0.020), steel)
+		for b in 5:
+			m.obox(Transform3D(Basis(Vector3.RIGHT, PI * 0.25), Vector3(0.002, 2.16, mid + (b - 2) * 0.15)), Vector3(0.012, 0.055, 0.055), dark)          # air holes
+		var tr := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.004, 1.62, mid))
+		Paint.text(m, tr, "NO" if s > 0.0 else "PEEKING", 0.26 if s > 0.0 else 0.20, ink, 1.0, 0.0, m.day)
+		var leaf := _mesh_on(n, "DoorA" if s > 0.0 else "DoorB", m, Paint.boxes())
+		leaf.position = Vector3(3.09, 0.0, s * (wide + 0.02))
+		if DisplayServer.get_name() != "headless":
+			for e: float in [-0.055, 0.055]:                               # two eyes
+				var eye := MeshInstance3D.new()
+				eye.name = "EyeL" if e < 0.0 else "EyeR"
+				eye.mesh = _eye()
+				leaf.add_child(eye)
+				eye.position = Vector3(0.012, 0.53 - 0.05 * s, mid + e + 0.06 * s)
+	var lock := Kit.Geo.new()
+	lock.day = Vector2(1.0, 0.0)
+	lock.obox(Transform3D(Basis(), Vector3(0.075, 1.02, 0.0)), Vector3(0.075, 0.19, 0.21), Boxes._k(Color(0.95, 0.70, 0.12), Paint.FLAT))
+	lock.obox(Transform3D(Basis(), Vector3(0.115, 1.00, 0.0)), Vector3(0.01, 0.07, 0.03), dark)
+	for z: float in [-0.065, 0.065]:
+		lock.obox(Transform3D(Basis(), Vector3(0.075, 1.18, z)), Vector3(0.028, 0.16, 0.028), steel)
+	lock.obox(Transform3D(Basis(), Vector3(0.075, 1.26, 0.0)), Vector3(0.028, 0.028, 0.158), steel)
+	_mesh_on(n, "Lock", lock, Paint.boxes()).position.x = 3.09
+	var b := StaticBody3D.new()
+	b.name = "Shut"
+	b.collision_layer = 1
+	b.collision_mask = 0
+	b.set_meta("surface", "metal")
+	var o := b.create_shape_owner(b)
+	b.shape_owner_set_transform(o, Transform3D(Basis(), Vector3(3.06, 1.3, 0)))
+	b.shape_owner_add_shape(o, Kit.box_shape(Vector3(0.10, 2.6, 2.44)))
+	n.add_child(b)
+	return n
+
+
+const OPEN := PI * 1.5 - 0.05
+static var _eye_mesh: ArrayMesh
+
+static func _eye() -> Mesh:
+	if _eye_mesh:
+		return _eye_mesh
+	_eye_mesh = ArrayMesh.new()
+	for q: Array in [[0.036, Color(0.93, 0.95, 0.90), 0.0, 0.5], [0.022, Color(0.02, 0.02, 0.02), 0.018, 0.0]]:
+		var s := SphereMesh.new()
+		s.radius = q[0]
+		s.height = float(q[0]) * 2.0
+		s.radial_segments = 14
+		s.rings = 7
+		var st := SurfaceTool.new()
+		st.append_from(s, 0, Transform3D(Basis(), Vector3(q[2], 0, 0)))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = q[1]
+		mat.roughness = 0.2
+		mat.emission_enabled = float(q[3]) > 0.0
+		mat.emission = q[1]
+		mat.emission_energy_multiplier = q[3]
+		st.set_material(mat)
+		_eye_mesh = st.commit(_eye_mesh)
+	return _eye_mesh
+
+
+## Knock, knock, knock: the doors rattle, the eyes blink.
+func shake_toys(i: int) -> void:
+	var n: Node3D = props["toys"][i]
+	if n.has_meta("open") or DisplayServer.get_name() == "headless":
+		return
+	for nm: String in ["DoorA", "DoorB", "Lock"]:
+		var d := n.get_node(nm) as Node3D
+		var tw := create_tween()
+		for k in 3:
+			tw.tween_property(d, "position:x", 3.125, 0.04)
+			tw.tween_property(d, "position:x", 3.09, 0.13)
+		for e: String in ["EyeL", "EyeR"]:
+			var eye := d.get_node_or_null(e) as Node3D
+			if eye:
+				var te := create_tween()
+				te.tween_interval(0.7)
+				te.tween_property(eye, "scale:y", 0.08, 0.06)
+				te.tween_property(eye, "scale:y", 1.0, 0.10)
+
+
+func open_toys(i: int, show := true) -> void:
+	if i < 0 or i >= (props["toys"] as Array).size():
+		return
+	var n: Node3D = props["toys"][i]
+	if n.has_meta("open"):
+		return
+	n.set_meta("open", true)
+	(n.get_node("Shut") as StaticBody3D).collision_layer = 0
+	if _map.is_valid():                                                 # now there's a way in (somebody may have to be helped up in there)
+		_add_link(n.global_transform * Vector3(3.05 + 0.75, 0.1, 0), n.global_transform * Vector3(3.05 - 0.75, 0.15, 0))
+	var a := n.get_node("DoorA") as Node3D
+	var b := n.get_node("DoorB") as Node3D
+	var lock := n.get_node("Lock") as Node3D
+	for d: Node3D in [a, b]:
+		for e: String in ["EyeL", "EyeR"]:
+			if d.has_node(e):
+				(d.get_node(e) as Node3D).visible = false          # (whoever it was is on the way out)
+	if not show or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		a.rotation.y = -OPEN
+		b.rotation.y = OPEN
+		lock.visible = false
+		return
+	var tl := create_tween()                                            # the lock drops
+	tl.tween_property(lock, "position", Vector3(3.25, -1.0, 0.1), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tl.parallel().tween_property(lock, "rotation:x", 0.7, 0.32)
+	for q: Array in [[a, -OPEN, 0.25], [b, OPEN, 0.38]]:
+		var tw := create_tween()
+		tw.tween_interval(q[2])
+		tw.tween_property(q[0], "rotation:y", q[1], 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 # ================================================================ the fuel tanks
@@ -377,6 +514,10 @@ func wreck(what: String, i: int = 0) -> void:
 # ================================================================ the walking map
 func _own_solids(src: NavigationMeshSourceGeometryData3D) -> void:
 	src.add_faces((_out as OwnProps).fence.nav_faces(), Transform3D.IDENTITY)
+	var shut := Kit.Sol.new()                                          # the doors of the TOYS boxes: open_toys() adds the way in
+	for xf: Transform3D in (_out as OwnProps).toy_boxes:
+		shut.cbox(xf * Vector3(3.0, 1.3, 0), Vector3(0.24, 2.6, 2.44), 0.0, "metal")
+	src.add_faces(shut.nav_faces(), Transform3D.IDENTITY)
 	for e: Array in plan["tanks"]:
 		src.add_faces(_tank_solid().nav_faces(), Transform3D(Basis(), _g.W(e[0], e[1], Q)))
 	for i in (plan["cranes"] as Array).size():
@@ -438,7 +579,24 @@ func _own_spots() -> void:
 		var c: Array = plan["cranes"][i]
 		spots["crane%d" % i] = place_of(Crane.lever(c))
 		spots["drop%d" % i] = _g.W(float(c[0]) + Crane.LOAD_X, c[1], Q)
+		spots["perch%d" % i] = Crane.perches(c).map(func(e: Array) -> Array: return [place_of(e[0]), e[1]])
+		spots["landing%d" % i] = Crane.landings(c).map(func(e: Array) -> Array: return [place_of(e[0]), e[1]])
+		spots["crane_door%d" % i] = place_of(Crane.way_in(c))
+	spots["toys"] = (_out as OwnProps).toy_boxes.map(func(x: Transform3D) -> Array: return [x * Vector3(6.1 * 0.5 + 0.7, 0.0, 0.0), x.basis.x, x * Vector3(6.1 * 0.5 - 0.9, 0.12, 0.0)])
 	spots["tanks"] = (plan["tanks"] as Array).map(func(e: Array) -> Vector3: return _g.W(e[0], float(e[1]) + TANK_R + 1.0, Q))
+
+
+## Which crane's stairs or cabin this is (-1: neither), and the stairs h metres over the quay.
+func on_crane(p: Vector3) -> int:
+	for i in (plan["cranes"] as Array).size():
+		var v := to_plan(p) - Vector2(plan["cranes"][i][0], plan["cranes"][i][1])
+		if v.x > 0.7 and v.x < 10.9 and v.y > -12.3 and v.y < -3.3 and p.y > Q - 0.6 and (p.y > Q + 24.0 or v.x > 7.0):
+			return i
+	return -1
+
+
+func crane_stairs(i: int, h: float) -> Vector3:
+	return place_of(Crane.stairs_at(plan["cranes"][i], h))
 
 
 func _fill_grounds() -> void:
