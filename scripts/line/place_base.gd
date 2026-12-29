@@ -643,6 +643,34 @@ func _house_at(p: Vector3, grow: float = 0.0) -> House:
 	return null
 
 
+## What a house's wall is really made of there, outside or in the room you're in (its solid body only says "stone"), and which way its planks
+## lie: ["wood", along] or ["", ZERO] if it's no house's wall. For bullets (shots.gd).
+func wall_of(p: Vector3, n: Vector3) -> Array:
+	var h := _house_at(p, 0.4)
+	if h == null or absf(n.y) > 0.4:
+		return ["", Vector3.ZERO]
+	var q := p + n * 0.3
+	var u := q.x - h.o.x
+	var v := h.o.z - q.z
+	var k := clampi(floori((p.y - h.z0) / h.fh), 0, h.floors - 1)
+	var col: Color = h.cfg["wall2"] if k > 0 and h.cfg.has("wall2") else h.cfg.get("wall", Color(0, 0, 0, 0))
+	if u > 0.1 and v > 0.1 and u < h.w - 0.1 and v < h.d - 0.1 and p.y < h.z0 + h.floors * h.fh:
+		for r: Dictionary in (h.rooms[k] if k < h.rooms.size() else []):
+			if r.has("paint") and u > float(r["u0"]) - 0.2 and u < float(r["u1"]) + 0.2 and v > float(r["v0"]) - 0.2 and v < float(r["v1"]) + 0.2:
+				col = r["paint"]
+				break
+	match int(round(col.a * 255.0)):
+		Kit.WOOD, Kit.PAINT:
+			return ["wood", Vector3.DOWN]
+		Kit.BOARDS:
+			return ["wood", n.cross(Vector3.UP).normalized()]
+		Kit.METAL:
+			return ["metal", Vector3.ZERO]
+		Kit.BURLAP, Kit.CLOTH:
+			return ["cloth", Vector3.ZERO]
+	return ["", Vector3.ZERO]
+
+
 func place_name(p: Vector3) -> String:
 	var h := _house_at(p, 0.2)
 	if h:

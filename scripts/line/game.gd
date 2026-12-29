@@ -97,6 +97,7 @@ var see_far := 120.0                # how far anybody can see in this weather (w
 var mounts: Array = []              # guns fixed to the ground (mount.gd)
 var details: Node3D                 # posters, stains, leaves, tyre marks
 var prints: Node3D                  # boot prints
+var scars: Node3D                   # what bullets leave behind (scars.gd)
 var pixel: Node3D                   # the heartbeat sensor and the drone guy (team room)
 var mounted: Node = null            # the one you're using
 var weather: Node3D
@@ -294,6 +295,10 @@ func _ready() -> void:
 	prints.name = "Prints"
 	add_child(prints)
 	prints.setup(self)
+	scars = (load("res://scripts/line/scars.gd") as GDScript).new()
+	scars.name = "Scars"
+	add_child(scars)
+	scars.setup(self)
 	if Sfx.has_method("music_play"):
 		Sfx.music_play("battle")
 	if wire:

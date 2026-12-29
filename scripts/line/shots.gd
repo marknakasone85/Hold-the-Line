@@ -183,8 +183,8 @@ func _bullet(who: Node, s: Dictionary, from: Vector3, dir: Vector3, tip: Vector3
 			if looks:
 				if "guns" in body and not (body.kit.has("plates") and p.y - body.global_position.y < 1.48):
 					bleed_at(p, dir, 1.0)
-				elif game.fx:
-					game.fx.impact(p, -dir, "metal", 0.3)
+				else:
+					_dent(body, p, hit["normal"], dir, g)
 				break
 			var d := from.distance_to(p)
 			if "pierced" in body:              # the 5.7 mm goes through armour
@@ -194,6 +194,9 @@ func _bullet(who: Node, s: Dictionary, from: Vector3, dir: Vector3, tip: Vector3
 				if game.fx:
 					game.fx.impact(p, hit["normal"], "rock" if body.kit_id == "beast" else "metal", 0.35)
 				break
+			if not "guns" in body:                     # nor do cars, trucks and helicopters
+				_dent(body, p, hit["normal"], dir, g)
+				break
 			bleed_at(p, dir, 1.0)
 			break
 		end = p
@@ -201,7 +204,7 @@ func _bullet(who: Node, s: Dictionary, from: Vector3, dir: Vector3, tip: Vector3
 		var drum = body.get_meta("drum") if body.has_meta("drum") else null
 		if drum != null and not looks:
 			hurt_drum(drum, float(g["dmg"]), who)
-		_mark(body, p, hit["normal"], g)
+		_mark(body, p, hit["normal"], g, dir, int(hit.get("shape", -1)))
 		break
 	if tracer:
 		_tracer(tip, end, int(who.team))
@@ -223,7 +226,15 @@ func show_shot(who: Node, s: Dictionary, end: Vector3, struck: int, first: bool)
 	_tracer(mz.global_position if mz else from, end, int(who.team))
 	var dir := (end - from).normalized()
 	if struck == 2:
-		bleed_at(end, dir, 1.0)
+		_q.from = end - dir * 0.8
+		_q.to = end + dir * 0.4
+		_q.collision_mask = 4
+		_q.exclude = [] as Array[RID]
+		var car := get_world_3d().direct_space_state.intersect_ray(_q)
+		if not car.is_empty() and not "guns" in car["collider"] and car["collider"].has_method("take_hit"):
+			_dent(car["collider"], car["position"], car["normal"], dir, s["g"])
+		else:
+			bleed_at(end, dir, 1.0)
 	elif struck == 1 and game.near_camera(end, 80.0):
 		_q.from = end - dir * 0.6
 		_q.to = end + dir * 0.4
@@ -231,16 +242,57 @@ func show_shot(who: Node, s: Dictionary, end: Vector3, struck: int, first: bool)
 		_q.exclude = [] as Array[RID]
 		var hit := get_world_3d().direct_space_state.intersect_ray(_q)
 		if not hit.is_empty():
-			_mark(hit["collider"], hit["position"], hit["normal"], s["g"])
+			_mark(hit["collider"], hit["position"], hit["normal"], s["g"], dir, int(hit.get("shape", -1)))
 	_close_calls(who, from, end)
 
 
-func _mark(body: Object, p: Vector3, n: Vector3, g: Dictionary) -> void:
+## Wood is sawn along its length: the longest side of the piece, as far as it lies in the face that was hit.
+static func _grain(body: Object, shape: int, n: Vector3) -> Vector3:
+	var b := body as CollisionObject3D
+	if b == null or shape < 0:
+		return Vector3.ZERO
+	var o := b.shape_find_owner(shape)
+	if b.shape_owner_get_shape_count(o) != 1:
+		return Vector3.ZERO
+	var box := b.shape_owner_get_shape(o, 0) as BoxShape3D
+	if box == null:
+		return Vector3.ZERO
+	var at := (b.global_transform * b.shape_owner_get_transform(o)).basis
+	var best := Vector3.ZERO
+	var most := 0.0
+	for i in 3:
+		var a: Vector3 = at[i].normalized()
+		if absf(a.dot(n)) < 0.5 and box.size[i] > most * 1.15:
+			most = box.size[i]
+			best = a
+	return best
+
+
+## A bullet on a car, a truck or a helicopter: sparks, and a dent that goes along with it.
+func _dent(body: Node3D, p: Vector3, n: Vector3, dir: Vector3, g: Dictionary) -> void:
+	if game.fx:
+		game.fx.impact(p, n, "metal", 0.3)
+	if game.scars and body.has_method("_bullet_share") and game.near_camera(p, 160.0):
+		game.scars.hit(body, p, n, dir, float(g["dmg"]), "metal", body.kit_id == "e_car")
+
+
+func _mark(body: Object, p: Vector3, n: Vector3, g: Dictionary, dir := Vector3.ZERO, shape := -1) -> void:
 	var surf := str(body.get_meta("surface", "stone"))
+	var along := Vector3.ZERO                      # the grain of the wood
+	if surf == "stone" and game.level.has_method("wall_of"):
+		var real: Array = game.level.wall_of(p, n)
+		if real[0] != "":
+			surf = real[0]
+			along = real[1]
+	elif surf == "wood":
+		along = _grain(body, shape, n)
 	var look: String = {"stone": "concrete", "gravel": "dirt", "glass": "concrete", "ice": "concrete"}.get(surf, surf)
 	if game.fx:
 		game.fx.impact(p, n, look, clampf(float(g["dmg"]) / 90.0, 0.2, 0.7))
 	var snd: String = {"metal": "hit/metal", "wood": "hit/wood", "water": "", "sand": "", "grass": "", "snow": "", "mud": ""}.get(surf, "hit/stone")
+	if game.scars and game.near_camera(p, 260.0):
+		var of = body.get_meta("of") if body.has_meta("of") else null
+		game.scars.hit(body, p, n, dir if dir != Vector3.ZERO else -n, float(g["dmg"]), surf, is_instance_valid(of) and of.get("kit_id") == "e_car", along)
 	if snd != "" and game.near_camera(p, 45.0):
 		game.bank.play(snd, p, 0.0, 1.5 if snd == "hit/stone" else 1.1)
 
@@ -463,6 +515,8 @@ func explode(p: Vector3, dmg: float, r: float, who: Node, team: int, big := fals
 	game.shake(p, r)
 	game._blaster = who
 	game.level.blast(p, r * 0.62, dmg)
+	if game.scars:
+		game.scars.shrapnel(p, r)
 	if w:
 		if not w.host:
 			return

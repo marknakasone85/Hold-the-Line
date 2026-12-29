@@ -234,6 +234,12 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   Marshal: cupboard, bareheaded because Tumbo has his hat (5), Falconer: under a blanket (6), Colonel: behind his desk (8), Admiral: under his desk (11), Scorn: his control room (13).
   On level 3 the Regent outruns the avalanche. FAMILY: the same, with a cushion under his chin. In a mission: hide him when the step begins, `arrest(who, then)` in `_used`, and only go on in `then`.
   Tests: `scripts/dev/capture_show.gd` (real keys, pictures), `wire_check.sh catch_regent catch_marshal catch_falconer catch_colonel catch_admiral catch_scorn`.
+- **Bullets leave marks** (2026-12-29, the owner: "more realistic bullet holes... they should leave some hole or something on what they hit, dents, etc"; before, no gun was big enough for the vehicle game's holes):
+  `scripts/line/scars.gd`, one mesh for all of them, drawn with the depth picture as the boot prints are, so they fit every wall and light, stay for the whole level and go when the wall goes (500 / 1100 / 2000 by
+  quality; ~2000 in view cost about 0.2 ms). Eight kinds: stone chips, a clean hole in thin metal and wood (seen from the other side, too), a dent in armour, splinters along the grain, sandbags that trickle, earth,
+  snow, ice. A shot from the side leaves a groove; cars, trucks and helicopters carry their own; grenades leave splinters (`shrapnel`). `place_base.wall_of()` says what a house's wall is really made of (its solid
+  body only says "stone"): sound and splinters follow it. Traps: `PROJECTION_MATRIX[1][1]` is negative (use abs), and an instance uniform vec4 needs a Vector4, a Color is changed on the way.
+  Tests and pictures: `scripts/dev/scars_show.gd` (boards; `--shoot --kinds=`; `--cars`), `gfx_bench.gd --what=scars`. Headless draws none, so look at pictures.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

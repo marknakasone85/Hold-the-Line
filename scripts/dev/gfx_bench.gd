@@ -43,6 +43,15 @@ func put(what: String, on: bool) -> void:
 					var h: Dictionary = g.ground_under(p)
 					if not h.is_empty():
 						g.prints._lay(h["position"], h["normal"], Vector3(1, 0, 0).rotated(Vector3.UP, randf() * TAU), 0.1, 0.9, 900.0, 0.0)
+		"scars":
+			g.scars.visible = on
+			if g.scars.laid < 900:          # a wall and a street after a very long fight
+				for i in 4000:
+					var a: Vector3 = g.cam.global_position
+					var to: Vector3 = (-g.cam.global_basis.z + g.cam.global_basis.x * randf_range(-0.9, 0.9) + g.cam.global_basis.y * randf_range(-0.5, 0.4)).normalized()
+					var h: Dictionary = g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + to * 60.0, 1))
+					if not h.is_empty():
+						g.scars.hit(h["collider"], h["position"], h["normal"], to, 36.0, str(h["collider"].get_meta("surface", "stone")))
 		"details":
 			g.details.visible = on
 		"grass":
