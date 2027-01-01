@@ -40,6 +40,9 @@ const MARK_VIEW := 220.0        # marks further than this from the camera are no
 const DECAL_CULL := 0xFFFFF & ~0b110   # decals skip render layers 2 (vehicles) and 3 (soldiers)
 
 ## One wind for all smoke and dust (m/s). Smoke drifts and leans with it.
+var flames := 1.0                 # how bright what burns on for a while is (many fires at dusk: less)
+var flames_heat := 0.92          # and how hot: less is more orange
+var max_wrecks := MAX_WRECKS    # (the end of Hold the Line burns in more places)
 var wind := Vector3(2.5, 0.0, 1.2):
 	set(v):
 		wind = v
@@ -1348,7 +1351,7 @@ func wreck_fire(pos: Vector3, size: float, seconds: float = 60.0) -> void:
 			o.s = maxf(o.s, ws)
 			o.d = maxf(o.d, o.t + maxf(seconds, 2.0))
 			return
-	if _wrecks.size() >= MAX_WRECKS:
+	if _wrecks.size() >= max_wrecks:
 		_wrecks.remove_at(0)
 	var w := Wreck.new()
 	w.p = pos
@@ -1388,8 +1391,8 @@ func _update_wrecks(dt: float) -> void:
 				w.af -= 1.0
 				var off := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * 1.1 * s
 				_fire(w.p + off + Vector3.UP * randf_range(0.2, 0.8) * s, Vector3.UP * randf_range(0.5, 2.0), 0.9 * s * sqrt(far),
-					randf_range(1.6, 2.4) * s * sqrt(far), randf_range(0.5, 1.0), 3.2, 2.0, randf_range(4.0, 6.0) * (0.5 + 0.5 * inten),
-					0.92, 0.65)
+					randf_range(1.6, 2.4) * s * sqrt(far), randf_range(0.5, 1.0), 3.2, 2.0, randf_range(4.0, 6.0) * (0.5 + 0.5 * inten) * flames,
+					flames_heat, 0.65)
 		# the smoke column
 		w.asmoke += (3.2 + 1.6 * s) * (0.35 + 0.65 * inten) * minf(q * budget * 1.2, 1.0) * dt / sqrt(far)
 		while w.asmoke >= 1.0:

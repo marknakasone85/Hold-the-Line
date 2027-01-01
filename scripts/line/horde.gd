@@ -1,6 +1,7 @@
 extends Node3D
 ## Hundreds of Scorn's soldiers at once, for the end of the story: they pour out of the tunnels in the mountain and run up the roads, with trucks
-## between them. They look like everybody else (horde_look.gd), each runs in his own step, and you can hit every single one of them: bullets
+## and tanks behind them (the owner, 2027-01-01: "infantry rushes up the hill first, there are many tanks etc behind them but they don't come into play,
+## the air support gets them"): a bullet only makes sparks on a tank. They look like everybody else (horde_look.gd), each runs in his own step, and you can hit every single one of them: bullets
 ## (shots.gd asks `hit`), grenades, rockets and the jets' bombs (`fall`). Whoever falls lies there for a while, and another one comes out of the
 ## mountain. At the top they shoot at you; the mission turns some of them into real soldiers (`first_up`, `gone`).
 ##   setup(game, ways, each)      ways: roads as lists of points; each: how many people a road
@@ -12,6 +13,10 @@ extends Node3D
 
 const Look := preload("res://scripts/line/horde_look.gd")
 const TruckModel := "res://scripts/line/truck_model.gd"
+const Models := preload("res://scripts/battle/models.gd")
+## What drives behind the first ones on every road, from the front to the back.
+const COLUMN := ["truck", "mbt", "light_tank", "truck", "mbt"]
+const APART := 13.5
 const RUN := Look.PACE
 const ROWS := 5                       # abreast, at their front line
 const LANES := [-2.9, -1.3, 1.4, 2.9, 0.1, -2.1, 0.8, 2.2, -0.6]
@@ -22,7 +27,7 @@ const ARMOUR := 5                     # the kind (horde_look.gd KINDS) that take
 var game: Node
 var look: Node3D
 var ways: Array = []                 # {way, len, to: how long it is up to each point}
-var trucks: Array = []               # {node, way, s, hp, up, stop}
+var trucks: Array = []               # {node, way, s, hp, up, kind (COLUMN), blasts}: the trucks and the tanks
 var focus := Vector3.ZERO            # what they want up there: they look at it
 var stream := true                   # for everybody who falls another one comes
 var stopped := 0                     # so many have fallen
@@ -112,11 +117,15 @@ func setup(g: Node, roads: Array, each := 60) -> void:
 		# they come in bunches, with a gap after each
 		s[i] = -float(j / 5) * 2.3 - float(j / 20) * 4.0 - _luck(i, 3) * 1.6
 	for w in ways.size():
-		for k in 2:
-			var tn: Node3D = tm.build()
+		for k in COLUMN.size():
+			var tn: Node3D = tm.build() if COLUMN[k] == "truck" else Models.build_vehicle(COLUMN[k], 0, "black")
 			add_child(tn)
 			tn.visible = false
-			trucks.append({"node": tn, "way": w, "s": -14.0 - 62.0 * k - 9.0 * (w % 3), "hp": 620.0, "up": true})
+			if COLUMN[k] != "truck":
+				var gun := tn.get_node_or_null("Turret/Gun") as Node3D
+				if gun:
+					gun.rotation.x = 0.10
+			trucks.append({"node": tn, "way": w, "s": -30.0 - APART * k - 5.0 * (w % 3), "hp": 620.0, "up": true, "kind": COLUMN[k], "blasts": 5, "v": 0.0})
 	for i in 5:
 		var m := Marker3D.new()
 		add_child(m)
@@ -227,11 +236,11 @@ func close_in() -> void:
 			s[i] = first - pow(float(q) / keys.size(), 1.7) * (first - 6.0) - 1.2 * _luck(i, 11)
 			lim[i] = 1e6
 			dy[i] = -999.0
-		var d := 24.0
+		var d := 30.0
 		for t in trucks:
 			if t["way"] == k and t["up"]:
 				t["s"] = maxf(float(t["s"]), first - d)
-				d += 34.0
+				d += APART
 
 
 ## Whoever is left has had enough: they turn round and run home.
@@ -341,8 +350,8 @@ func _walk(i: int, v: float, dt: float) -> void:
 	var d: Vector3 = a[1]
 	var side := lane[i]
 	for t in trucks:                                # round the trucks
-		if t["way"] == road[i] and absf(float(t["s"]) - s[i] + 1.0) < 6.5 and absf(side) < 2.1 and (t["node"] as Node3D).visible:
-			side = 2.3 if side >= 0.0 else -2.3
+		if t["way"] == road[i] and absf(float(t["s"]) - s[i] + 1.0) < 6.5 and absf(side) < 2.8 and (t["node"] as Node3D).visible:
+			side = (2.3 if t["kind"] == "truck" else 2.85) * (1.0 if side >= 0.0 else -1.0)
 	x[i] = move_toward(x[i], side, 2.4 * dt)
 	var p: Vector3 = a[0] + Vector3(-d.z, 0, d.x).normalized() * x[i]
 	if dy[i] < -900.0 or (_tick + i) % 11 == 0:
@@ -429,13 +438,18 @@ func _drive(dt: float) -> void:
 		var stop := float(w["len"]) - maxf(line, 2.0) - 27.0          # behind the first ones, not in front of them: you want to see who comes
 		for o in trucks:                              # behind the next one, also when that one burns
 			if o != t and o["way"] == t["way"] and float(o["s"]) > float(t["s"]) and float(o["s"]) > 0.0:
-				stop = minf(stop, float(o["s"]) - 12.0)
+				stop = minf(stop, float(o["s"]) - APART)
 		var was: float = t["s"]
 		t["s"] = maxf(was, minf(stop, was + RUN * 0.92 * pace * dt))
 		var node: Node3D = t["node"]
 		node.visible = float(t["s"]) > 0.0
 		if not node.visible:
 			continue
+		if t["kind"] != "truck":              # its tracks turn
+			var v: float = (float(t["s"]) - was) / maxf(dt, 0.001)
+			if (v > 0.05 or float(t["v"]) > 0.05) and game.near_camera(node.global_position, 160.0):
+				Models.animate_vehicle(node, {"speed": v}, dt)
+			t["v"] = v
 		var a := _on(w, t["s"])
 		var d: Vector3 = a[1]
 		var p: Vector3 = a[0]
@@ -496,7 +510,8 @@ func hit(from: Vector3, dir: Vector3, reach: float, more := 0.0) -> Dictionary:
 			continue
 		var f := node.to_local(from)
 		var e := node.to_local(from + dir * (best + 0.01))
-		var r = AABB(Vector3(-1.25, 0.3, -3.5), Vector3(2.5, 2.3, 7.0)).intersects_segment(f, e)
+		var box := AABB(Vector3(-1.25, 0.3, -3.5), Vector3(2.5, 2.3, 7.0)) if trucks[k]["kind"] == "truck" else AABB(Vector3(-1.75, 0.3, -3.6), Vector3(3.5, 2.1, 7.2))
+		var r = box.intersects_segment(f, e)
 		if r is Vector3 and f.distance_to(r) < best:
 			best = f.distance_to(r)
 			truck = k
@@ -535,6 +550,8 @@ func down(ids: Array, from: Vector3) -> void:
 func truck_shot(k: int, dmg: float) -> bool:
 	if k < 0 or k >= trucks.size() or not trucks[k]["up"]:
 		return false
+	if trucks[k]["kind"] != "truck":          # not with that
+		return false
 	trucks[k]["hp"] = float(trucks[k]["hp"]) - dmg
 	return float(trucks[k]["hp"]) <= 0.0
 
@@ -545,12 +562,40 @@ func truck_down(k: int) -> void:
 	var t: Dictionary = trucks[k]
 	t["up"] = false
 	stopped += 6
-	(load(TruckModel) as GDScript).set_wrecked(t["node"])
-	var p: Vector3 = (t["node"] as Node3D).global_position
+	var node: Node3D = t["node"]
+	var p: Vector3 = node.global_position
+	var tank: bool = t["kind"] != "truck"
+	if tank:
+		Models.set_wrecked(node)
+		_turret_off(node)
+	else:
+		(load(TruckModel) as GDScript).set_wrecked(node)
 	if game.fx:
-		game.fx.explosion(p + Vector3(0, 1.0, 0), Vector3.UP, 3.2, "ground")
-		game.fx.wreck_fire(p + Vector3(0, 1.3, 0), 1.6, 3600.0)
-	game.bank.play("boom/cannon", p, 2.0, 0.85)
+		if "max_wrecks" in game.fx:
+			game.fx.max_wrecks = 40
+		game.fx.explosion(p + Vector3(0, 1.0, 0), Vector3.UP, 4.6 if tank else 3.2, "ground")
+		game.fx.wreck_fire(p + Vector3(0, 1.3, 0), 2.2 if tank else 1.6, 3600.0)
+	game.bank.play("big/howitzer" if tank else "boom/cannon", p, 2.0, 0.85)
+
+
+func is_tank(k: int) -> bool:
+	return k >= 0 and k < trucks.size() and trucks[k]["kind"] != "truck"
+
+
+## Its ammunition goes up, and the turret with it.
+func _turret_off(node: Node3D) -> void:
+	var tu := node.get_node_or_null("Turret") as Node3D
+	if tu == null or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var from := tu.position
+	var side := Vector3(randf_range(-3.4, 3.4), 0.55, randf_range(-3.0, 3.0))
+	var high := randf_range(5.0, 9.0)
+	var spin := Vector3(randf_range(-4.0, 4.0), randf_range(-5.0, 5.0), randf_range(2.4, 3.4))
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		if is_instance_valid(tu):
+			tu.position = from.lerp(side, k) + Vector3(0, high * 4.0 * k * (1.0 - k), 0)
+			tu.rotation = spin * k, 0.0, 1.0, 1.5)
 
 
 ## He isn't one of them any more: now he's a real soldier (the mission puts one there).
@@ -588,6 +633,10 @@ func fall(p: Vector3, r: float) -> int:
 	for k in trucks.size():
 		var t: Dictionary = trucks[k]
 		if t["up"] and (t["node"] as Node3D).visible and (t["node"] as Node3D).global_position.distance_to(p) < r + 2.5:
+			if t["kind"] != "truck" and r < 9.0:          # a grenade or a rocket: five of them. A bomb from a jet: one
+				t["blasts"] = int(t["blasts"]) - 1
+				if int(t["blasts"]) > 0:
+					continue
 			truck_down(k)
 			c += 6
 	return c

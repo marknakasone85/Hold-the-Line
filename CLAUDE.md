@@ -249,6 +249,9 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   hit), `horde_look.gd` (the real soldiers, bent by a shader from a picture of their bones: use it for any crowd). `shots.gd` asks `game.army`, a mission gets `crowd_hit(who, what, dmg)`; `brain.spray` = shoot there.
   Traps: a Skeleton3D outside the scene tree never moves (the old army glided along in one pose); a lambda keeps the value a local had when it was made; a typed packed array put into an Array is a copy.
   **A test window takes the keys of whoever works on this Mac**: `root.unfocusable = true` in `_initialize` and never a captured mouse (see `army_check.gd`). Test: `scripts/dev/army_check.gd`.
+- **Tanks behind the crowd, and the flight home** (2027-01-01, the owner: infantry first, "many tanks etc behind them but they don't come into play, the air support gets them and then also bombs the whole
+  compound", and the team teases Scorn in the helicopter): `horde.gd COLUMN`, `home.gd` (the very last scene, its own cabin and its own smoke), `place_fortress.gd bombed()`. What and why: `design/LEVELS.md`.
+  Sitting on a bench: `soldier_move.gd POSES bench*`. Tests: `scripts/dev/home_show.gd` (`--skip`, `--looks=`), `army_check.gd`, `wire_check.sh army ending`.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

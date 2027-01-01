@@ -34,7 +34,7 @@ func shared() -> Array:
 
 
 func shows() -> Array:
-	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_dust_at"]
+	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_home", "_dust_at"]
 
 
 ## With friends (wire.gd): the animals who came along walk on the host's computer.
@@ -619,7 +619,10 @@ func _at_the_line(me: Vector3) -> void:
 				best = p.distance_to(me)
 				aim = p
 				aim_name = "Fixed gun: hold E"
-	if _fight_t > 14.0:
+	if _fight_t > 7.0:
+		say("sniper", "Tanks! Behind the infantry! Rows of them!", "t1", _horde_at(1), 0.9)
+		say("engineer", "They can't get past their own people. Let's keep it that way!", "t2", Vector3.INF, 0.8)
+	if _fight_t > 18.0:
 		say("medic", "For every one we stop, two more come out!", "q1", _horde_at(1))
 	if _fight_t > 26.0 and not _said.has("q2"):
 		_said["q2"] = true
@@ -658,6 +661,11 @@ func crowd_hit(who: Node, what: Dictionary, dmg: float) -> void:
 		return
 	var n := 0
 	if what.has("truck"):
+		if _horde.is_tank(what["truck"]):          # sparks, and a clank
+			if who == game.me:
+				game.hud.on_plate()
+			game.bank.play("hit/metal", what["p"], -4.0, 0.7)
+			return
 		if not _horde.truck_shot(what["truck"], dmg):
 			_mark_hit(who, false)
 			return
@@ -843,7 +851,7 @@ func _air_support() -> void:
 			u.brain.scare(_spot("pad"), 20.0)
 	cuts.append([5.0, _cam_of(9), _spot("pad"), 46.0])
 	_all_film(cuts)
-	var voices := [["The rooftops", "This is the rooftops. Trams are running late, jets aren't."], ["Avalanche Station", "Avalanche Station here. Your mountain needs some work. Let us help."], ["The rangers", "Rangers. The zebras say hello."], ["The village", "The village on stilts. Everybody with a boat is out here. Look at the sea."]]
+	var voices := [["The rooftops", "This is the rooftops. We see the tanks. Trams are running late, jets aren't."], ["Avalanche Station", "Avalanche Station here. Your mountain needs some work. Let us help."], ["The rangers", "Rangers. The zebras say hello."], ["The village", "The village on stilts. Everybody with a boat is out here. Look at the sea."]]
 	for i in voices.size():
 		get_tree().create_timer(1.5 + i * 4.0, true, true).timeout.connect(func() -> void: game.calls.say(voices[i][0], voices[i][1], 5, "", 0.0))
 
@@ -889,7 +897,7 @@ func _away() -> void:
 	aim = Vector3.INF
 	if _scorn:
 		_scorn.board(_bird, Vector3(0.0, 0.05, 0.4))
-	if not game.auto or Settings.has_arg("farewell"):          # everybody together, before you go (finale.gd)
+	if (not game.auto or Settings.has_arg("farewell")) and not _home_only:          # everybody together, before you go (finale.gd)
 		tell_all("_finale")
 		await _finale()
 		tell_all("_finale_over")
@@ -897,6 +905,13 @@ func _away() -> void:
 	_t = 0.0
 	var p: Vector3 = _bird.global_position
 	_bird.go([p, p + Vector3(0, 16, 0), p + Vector3(60, 30, 70), p + Vector3(190, 60, 220), p + Vector3(420, 90, 460)], 15.0)
+	if not game.auto or Settings.has_arg("farewell"):          # and the last of it, from the air (home.gd)
+		_t = -999.0
+		tell_all("_home")
+		await _home()
+		tell_all("_finale_over")
+		_finish()
+		return
 	say("medic", "Everybody's here. Everybody's fine. I'm almost disappointed.", "z5")
 	say("hq", "Thank you, all call signs. Go home.", "z6")
 
@@ -904,6 +919,18 @@ func _away() -> void:
 func _finale() -> void:
 	game.playing = false
 	farewell = (load("res://scripts/line/finale.gd") as GDScript).new()
+	game.add_child(farewell)
+	farewell.play(game, "", "")
+	await farewell.finished
+	farewell = null
+	game.playing = true
+
+
+var _home_only := false          # (a test)
+
+func _home() -> void:
+	game.playing = false
+	farewell = (load("res://scripts/line/home.gd") as GDScript).new()
 	game.add_child(farewell)
 	farewell.play(game, "", "")
 	await farewell.finished

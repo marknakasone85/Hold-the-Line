@@ -165,6 +165,25 @@ coming out, and then you can also kill them for a little bit before they get air
 - With friends every computer runs the same army (same seed); the host says who falls (`_army_down`).
 - Tests: `scripts/dev/army_check.gd` (real keys: fixed gun, rifle, knife, grenade, to the end; `--looks=` for pictures), `horde_look.gd` (every kind, every move).
 
+### The tanks, and the flight home (2027-01-01)
+
+The owner, after playing it: "the ending and play is much better. Keep it so that you can still fight through them. The only thing to add is that infantry
+rushes up the hill first, there are many tanks etc behind them but they don't come into play, the air support gets them and then also bombs the whole compound";
+and on the helicopter the team has its fun with Scorn: "look, we fixed your base now, or: looks much better, how do you like that".
+- **Tanks** (`horde.gd COLUMN`): on each of the five roads a truck, two tanks, a truck and another tank, 13.5 m apart, 30 m behind the first soldiers. They never shoot
+  and never get up here (their own people are in the way, and somebody of yours says so). A bullet makes sparks, a grenade or rocket needs five hits, a bomb one.
+  The jets get every one: the turret flies off, and it burns.
+- **The flight home** (`home.gd`, 48 s, after the goodbye on the landing pad; Space skips it): off the pad; Scorn on the bench between the gunner and the engineer, the
+  open door behind them; from the sea, the jets come and the fortress burns ring by ring; he turns round ("My fortress!"), an arm round his shoulder ("Look! We fixed your
+  base for you!"); the Keep goes down; "Looks much better now. Open plan. Lots of fresh air."; and the helicopter flies into the sun past twenty columns of smoke.
+  Everybody, the animals first, is off the island before the first bomb falls, and it's said so. FAMILY: the same, Scorn only calls them terrible decorators.
+- **How a building comes down** (`place_fortress.gd bombed / _ruin`): it sinks into the ground round its own middle, a little crooked, a ring of dust rolls out, a heap of rubble
+  is left (one MultiMesh each, made while the picture is black), and it burns. The Keep was the only thing in front of a hole in the rock: one burnt wall of it stays.
+- **Its own smoke**: a hundred bombs fill the game's pool of smoke (7400 of 8192), and then nothing else gets any. So the scene has a second `effects.gd` for what burns.
+- **A trap for tests**: a window nobody can see isn't always drawn, and smoke and fire live on the graphics card: they stood still in the pictures, and looked like a bug.
+  `force_draw(false, dt)` every frame, with the real dt, moves them (see `home_show.gd`).
+- Tests: `scripts/dev/home_show.gd` (to its end, every building down; `--skip`: the real Space key; `--looks=`, `--family`), the tanks in `army_check.gd`, `wire_check.sh ending`.
+
 ## Goodbye to the animals (the owner's idea)
 
 2026-12-25: "where there is animal allies, there could be like a cool cutscene when the level is complete of the soldiers or fire

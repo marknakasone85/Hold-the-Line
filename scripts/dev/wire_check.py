@@ -374,6 +374,9 @@ def judge(name, h, f, fs):
     if name == "ending":
         compare(h, f)
         things(h, f)
+        o = [re.findall(r"LINE the flight home is over after (\d+) s, (\d+) of (\d+) buildings down", x.text) for x in (h, f)]
+        ok("both fly home, and both see all of it come down", all(len(q) == 1 and q[0][1] == q[0][2] for q in o), str(o))
+        ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))
         ok("the last scene ends by itself", not h.has("took too long") and not f.has("took too long"))
         ok("the story ends for both", h.has("MISSION DONE") and f.has("MISSION DONE") and h.has("WIRE the results") and f.has("WIRE the results"))
     if name == "flight":

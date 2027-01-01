@@ -205,6 +205,23 @@ func _run() -> void:
 		h.visible = true
 		h.look.visible = true
 		print("ARMY cost: %.1f ms a frame with them, %.1f without; %d drawn" % [cost[0], cost[1], h.look.drawn])
+	# ---- the tanks: behind the first soldiers, and nothing you have gets one
+	var first_tank := -INF
+	for k in h.trucks.size():
+		if h.is_tank(k) and h.trucks[k]["up"]:
+			first_tank = maxf(first_tank, float(h.trucks[k]["s"]) - h.ways[h.trucks[k]["way"]]["len"])
+	ok("tanks, and they stay behind", first_tank < -20.0, "the nearest is %.0f m down the road" % -first_tank)
+	var tk := -1
+	for k in h.trucks.size():
+		if h.is_tank(k) and h.trucks[k]["up"] and h.trucks[k]["node"].visible:
+			tk = k
+			break
+	if tk >= 0:
+		for i in 60:
+			m.crowd_hit(g.me, {"truck": tk, "p": h.trucks[tk]["node"].global_position + Vector3(0, 1.2, 0)}, 90.0)
+		ok("a whole belt only makes sparks on one", h.trucks[tk]["up"])
+	else:
+		ok("there's a tank to shoot at", false)
 	# ---- a grenade where they are thickest
 	before = h.stopped
 	var at := Vector3.INF
@@ -247,6 +264,9 @@ func _run() -> void:
 	t0 = g.clock
 	while m._phase == 5 and g.clock - t0 < 30.0:
 		await physics_frame
+	var tanks: Array = range(h.trucks.size()).filter(func(k: int) -> bool: return h.is_tank(k))
+	var up: Array = tanks.filter(func(k: int) -> bool: return h.trucks[k]["up"])
+	ok("the jets got every tank", tanks.size() >= 10 and up.is_empty(), "%d of %d" % [tanks.size() - up.size(), tanks.size()])
 	ok("the line held", m._phase == 6, str(m._phase))
 	ok("and you're on your feet", g.me.active() and g.squad().filter(func(u): return u.downed).is_empty(), "hp %.0f" % g.me.hp)
 	await secs(2.0)

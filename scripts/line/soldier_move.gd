@@ -1074,6 +1074,32 @@ const POSES := {
 	"dragged": {"hp": Vector3(0.0, 0.640, 0.16), "hr": Vector3(-0.62, 0.0, 0.0), "s": Vector3(-0.52, 0.0, 0.0), "n": Vector3(0, 0, 0), "nk": Vector3(0.46, 0.0, 0.05), "flat": true,
 		"l": [Vector3(-0.095, 0.150, 0.790), 0.6, 0.05, Vector3(-0.1, -0.9, -0.5)], "r": [Vector3(0.095, 0.135, 0.820), 0.6, -0.05, Vector3(0.1, -0.9, -0.5)],
 		"al": [Vector3(-0.045, 0.800, 0.235), Vector3(0.10, -0.75, 0.55), Vector3(-1.0, 0.1, 0.5), 0.5], "ar": [Vector3(0.045, 0.805, 0.240), Vector3(-0.10, -0.75, 0.55), Vector3(1.0, 0.1, 0.5), 0.5]},
+	# ---- on a bench (0.46 m high) in a helicopter, home.gd. Hands on his knees; a thumb over his shoulder; an arm round whoever sits on his right, or on
+	# his left; laughing; and the one in zip ties: as he sits, looking back over his shoulder, and when he has seen enough
+	"bench": {"hp": Vector3(0.0, 0.575, 0.10), "hr": Vector3(0.10, 0.0, 0.0), "s": Vector3(-0.06, 0.0, 0.0), "n": Vector3(0.0, 0.0, 0.0),
+		"l": [Vector3(-0.150, 0.080, -0.370), 0.0, 0.15, Vector3(-0.15, 0.6, -1)], "r": [Vector3(0.150, 0.080, -0.400), 0.0, -0.15, Vector3(0.15, 0.6, -1)],
+		"al": [Vector3(-0.170, 0.640, -0.265), Vector3(0.10, -0.45, -0.85), Vector3(-0.9, 0.0, 0.5), 0.5], "ar": [Vector3(0.175, 0.640, -0.280), Vector3(-0.10, -0.45, -0.85), Vector3(0.9, 0.0, 0.5), 0.5]},
+	"bench_thumb": {"hp": Vector3(0.0, 0.575, 0.10), "hr": Vector3(0.10, 0.0, 0.0), "s": Vector3(-0.02, -0.22, 0.0), "n": Vector3(0.0, -0.62, 0.0),
+		"l": [Vector3(-0.170, 0.080, -0.360), 0.0, 0.20, Vector3(-0.2, 0.6, -1)], "r": [Vector3(0.170, 0.080, -0.400), 0.0, -0.20, Vector3(0.2, 0.6, -1)],
+		"al": [Vector3(-0.395, 1.195, -0.085), Vector3(-0.10, 0.55, 0.80), Vector3(-0.7, -1.0, -0.2), 1.1], "ar": [Vector3(0.175, 0.640, -0.280), Vector3(-0.10, -0.45, -0.85), Vector3(0.9, 0.0, 0.5), 0.5]},
+	"bench_round_r": {"hp": Vector3(0.0, 0.575, 0.10), "hr": Vector3(0.10, 0.0, -0.03), "s": Vector3(0.0, -0.30, -0.06), "n": Vector3(0.02, -0.85, 0.0),
+		"l": [Vector3(-0.170, 0.080, -0.360), 0.0, 0.20, Vector3(-0.2, 0.6, -1)], "r": [Vector3(0.150, 0.080, -0.400), 0.0, -0.15, Vector3(0.15, 0.6, -1)],
+		"al": [Vector3(-0.170, 0.640, -0.265), Vector3(0.10, -0.45, -0.85), Vector3(-0.9, 0.0, 0.5), 0.5], "ar": [Vector3(0.430, 1.165, -0.030), Vector3(0.80, -0.35, -0.45), Vector3(0.5, -0.7, 0.8), 0.6]},
+	"bench_round_l": {"hp": Vector3(0.0, 0.575, 0.10), "hr": Vector3(0.10, 0.0, 0.03), "s": Vector3(0.0, 0.30, 0.06), "n": Vector3(0.02, 0.85, 0.0),
+		"l": [Vector3(-0.150, 0.080, -0.370), 0.0, 0.15, Vector3(-0.15, 0.6, -1)], "r": [Vector3(0.170, 0.080, -0.400), 0.0, -0.20, Vector3(0.2, 0.6, -1)],
+		"al": [Vector3(-0.430, 1.165, -0.030), Vector3(-0.80, -0.35, -0.45), Vector3(-0.5, -0.7, 0.8), 0.6], "ar": [Vector3(0.175, 0.640, -0.280), Vector3(-0.10, -0.45, -0.85), Vector3(0.9, 0.0, 0.5), 0.5]},
+	"bench_laugh": {"hp": Vector3(0.0, 0.575, 0.09), "hr": Vector3(0.18, 0.0, 0.0), "s": Vector3(0.14, 0.0, 0.0), "n": Vector3(0.42, 0.0, 0.0),
+		"l": [Vector3(-0.170, 0.080, -0.360), 0.0, 0.20, Vector3(-0.2, 0.6, -1)], "r": [Vector3(0.170, 0.080, -0.380), 0.0, -0.20, Vector3(0.2, 0.6, -1)],
+		"al": [Vector3(-0.060, 0.800, -0.215), Vector3(0.80, -0.20, -0.15), Vector3(-0.9, -0.3, 0.3), 0.4], "ar": [Vector3(0.075, 0.740, -0.220), Vector3(-0.80, -0.10, -0.15), Vector3(0.9, -0.3, 0.3), 0.4]},
+	"bench_tied": {"hp": Vector3(0.0, 0.575, 0.10), "hr": Vector3(0.06, 0.0, 0.0), "s": Vector3(-0.10, 0.0, 0.0), "n": Vector3(-0.06, 0.0, 0.0),
+		"l": [Vector3(-0.100, 0.080, -0.370), 0.0, 0.05, Vector3(-0.1, 0.6, -1)], "r": [Vector3(0.100, 0.080, -0.380), 0.0, -0.05, Vector3(0.1, 0.6, -1)],
+		"al": [Vector3(-0.045, 0.745, -0.255), Vector3(0.12, -0.25, -0.95), Vector3(-1.0, -0.1, 0.3), 0.6], "ar": [Vector3(0.045, 0.745, -0.250), Vector3(-0.12, -0.25, -0.95), Vector3(1.0, -0.1, 0.3), 0.6]},
+	"bench_back": {"hp": Vector3(0.0, 0.575, 0.10), "hr": Vector3(0.06, 0.25, 0.0), "s": Vector3(0.05, 0.92, 0.0), "n": Vector3(0.04, 1.95, 0.0),
+		"l": [Vector3(-0.100, 0.080, -0.370), 0.0, 0.15, Vector3(-0.1, 0.6, -1)], "r": [Vector3(0.100, 0.080, -0.380), 0.0, 0.05, Vector3(0.1, 0.6, -1)],
+		"al": [Vector3(-0.185, 0.800, -0.160), Vector3(-0.30, -0.25, -0.85), Vector3(-1.0, -0.1, 0.5), 0.6], "ar": [Vector3(-0.105, 0.795, -0.200), Vector3(-0.45, -0.25, -0.80), Vector3(0.7, -0.1, -0.5), 0.6]},
+	"bench_sunk": {"hp": Vector3(0.0, 0.575, 0.06), "hr": Vector3(0.0, 0.0, 0.0), "s": Vector3(-0.46, 0.0, 0.03), "n": Vector3(-0.92, 0.0, 0.05),
+		"l": [Vector3(-0.100, 0.080, -0.370), 0.0, 0.05, Vector3(-0.1, 0.6, -1)], "r": [Vector3(0.100, 0.080, -0.380), 0.0, -0.05, Vector3(0.1, 0.6, -1)],
+		"al": [Vector3(-0.045, 0.665, -0.330), Vector3(0.12, -0.50, -0.85), Vector3(-1.0, 0.0, 0.3), 0.6], "ar": [Vector3(0.045, 0.665, -0.325), Vector3(-0.12, -0.50, -0.85), Vector3(1.0, 0.0, 0.3), 0.6]},
 	"slump": {"hp": Vector3(0.0, 0.125, 0.16), "hr": Vector3(-0.05, 0.10, 0.03), "s": Vector3(-0.62, 0.06, 0.10), "n": Vector3(-1.05, 0.10, 0.12),
 		"l": [Vector3(-0.21, 0.085, -0.60), -0.35, 0.35, Vector3(-0.4, 1, -0.1)], "r": [Vector3(0.22, 0.085, -0.52), -0.25, -0.40, Vector3(0.4, 1, -0.2)],
 		"al": [Vector3(-0.24, 0.075, -0.18), Vector3(-0.1, -0.45, -0.70), Vector3(-0.8, 0.4, 0.4), 0.6], "ar": [Vector3(0.25, 0.075, -0.14), Vector3(0.1, -0.45, -0.70), Vector3(0.8, 0.4, 0.4), 0.9]},
@@ -1192,7 +1218,7 @@ static func _act(a: Rig, id: String, dt: float, secs: float) -> void:
 		a.act_grip = Vector2(a.open_l, a.open_r)
 		a.lift = -1.0
 		_gaze(a, Vector2.ZERO)
-		var bound := id in ["tied", "dragged"]
+		var bound := id in ["tied", "dragged", "bench_tied", "bench_back", "bench_sunk"]
 		a.tied = bound
 		if bound:
 			(a.root.get_meta("tie") as Callable).call(a)
@@ -1235,6 +1261,12 @@ static func _act(a: Rig, id: String, dt: float, secs: float) -> void:
 			add.call(8, Vector3(0.06 * sin(t * 1.2), 0.42 * sin(t * 0.61) * (1.0 - w) + 0.22 * s, 0.10 * s))
 			add.call(2, Vector3(0.16 * s, 0.0, 0.0))
 			add.call(5, Vector3(0.16 * s, 0.0, 0.0))
+		"bench", "bench_thumb", "bench_round_r", "bench_round_l", "bench_laugh", "bench_tied", "bench_back", "bench_sunk":          # the helicopter shakes, and they breathe
+			var q := 0.010 * sin(t * 23.0) + 0.016 * sin(t * 2.7 + a.seed_)
+			add.call(7, Vector3(0.018 * sin(t * 1.7 + a.seed_) + (0.07 * absf(sin(t * 8.5)) if id == "bench_laugh" else 0.0), 0.0, q))
+			add.call(8, Vector3(0.05 * sin(t * 1.3 + a.seed_), 0.16 * sin(t * 0.73 + a.seed_ * 2.0) * (0.3 if id in ["bench_back", "bench_sunk"] else 1.0), 0.0) + (Vector3(0.0, 0.22 * sin(t * 6.0) * maxf(0.0, sin(t * 0.8)), 0.0) if id == "bench_sunk" else Vector3.ZERO))          # (no, no, no)
+			if id == "bench_thumb":
+				add.call(11, Vector3(0.0, 0.0, 0.07 * sin(t * 5.5)))
 		"dragged":
 			add.call(8, Vector3(0.10 * sin(t * 2.3), 0.30 * sin(t * 1.7), 0.0))
 			add.call(1, Vector3(0.10 * sin(t * 6.1), 0.0, 0.0))

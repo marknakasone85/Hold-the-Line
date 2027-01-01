@@ -12,6 +12,7 @@ extends Node3D
 const Soldiers := preload("res://scripts/line/soldier_model.gd")
 const Mats := preload("res://scripts/line/soldier_mats.gd")
 const R := preload("res://scripts/line/soldier_rig.gd")
+const Models := preload("res://scripts/battle/models.gd")
 
 ## [class, look, seed (face and size), gun]
 const KINDS := [["assault", "scorn", 0, "rifle"], ["assault", "scorn", 1, "rifle"], ["engineer", "scorn", 2, "carbine"], ["assault", "scorn", 3, "rifle"], ["heavy", "scorn", 0, "lmg"], ["heavy", "scorn:armor", 1, "lmg"], ["scout", "scorn", 3, "sniper"]]
@@ -39,6 +40,8 @@ static func get_ready(host: Node) -> void:
 	if _made.is_empty() and DisplayServer.get_name() != "headless":
 		for k in KINDS:
 			_made.append(_make(k, host))
+		for id in ["mbt", "light_tank"]:          # (the tanks behind them: horde.gd)
+			Models.build_vehicle(id, 0, "black").free()
 
 
 func setup(most: int) -> void:

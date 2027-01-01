@@ -16,6 +16,7 @@ extends "res://scripts/line/place_base.gd"
 ##   mountain(true)      the five tunnels in the mountain open (by itself when the mission's army comes: spots.horde_ways)
 ##   dawn(k, seconds)    how far the night is: 0 = half past four ... 1 = the sun stands on the sea. By itself it follows the mission: step by
 ##                       step a little lighter, and the sun comes up with the jets. Whoever calls dawn() decides from then on.
+##   bombed(p, r)        a bomb from a jet: whatever building is within r comes down (home.gd, when everybody is off the island)
 ##   fell("day70"), fell("gate2"), fell("gate3"), fell("mountain")     the same for pictures (place_check --fell=...)
 ## path() leads Lotus and Duchess down the middle of the road: they're wide.
 ## After changing its shape in code raise nav_version and run
@@ -610,6 +611,124 @@ func mountain(open: bool) -> void:
 				create_tween().tween_property(row[q], "position:x", to, 1.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 			else:
 				(row[q] as Node3D).position.x = to
+
+
+# ================================================================ and all of it comes down
+## (The owner, 2027-01-01: the air support "also bombs the whole compound".) Only looks: nobody is here any more.
+var _ruined := {}                          # house id -> true
+var _heaps := {}                           # house id -> its heap of rubble, made beforehand
+var ruin_fx: Node3D                        # who draws the dust and the smoke (home.gd has its own: a hundred bombs fill the other one's pools)
+
+## The heaps are made while the picture is black, not when the bombs fall.
+func get_ruins_ready() -> void:
+	if not _heaps.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	var box := BoxMesh.new()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.95
+	box.material = m
+	var rng := RandomNumberGenerator.new()
+	for h: House in _houses:
+		rng.seed = 900 + h.id
+		var tall: float = h.floors * h.fh
+		var high := clampf(tall * 0.26, 1.4, 5.5)
+		var n := int(clampf(h.w * h.d * 0.55, 60.0, 260.0))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = box
+		mm.instance_count = n
+		for i in n:
+			var a := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
+			var k := maxf(0.0, 1.0 - maxf(absf(a.x), absf(a.y)) * 0.9)          # highest in the middle
+			var s := Vector3(rng.randf_range(0.5, 2.6), rng.randf_range(0.25, 0.9), rng.randf_range(0.5, 2.2)) * (1.35 if tall > 12.0 else 1.0)
+			if i % 9 == 0:
+				s = Vector3(0.22, 0.22, rng.randf_range(3.0, 6.0))          # a beam
+			var p := Vector3(a.x * h.w * 0.60, high * k * rng.randf_range(0.25, 1.0), a.y * h.d * 0.60)
+			var b := Basis.from_euler(Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(0.0, TAU), rng.randf_range(-0.7, 0.7)))
+			mm.set_instance_transform(i, Transform3D(b.scaled_local(s), p))
+			var c := rng.randf_range(0.10, 0.30)
+			mm.set_instance_color(i, Color(c * 1.04, c, c * 0.95) if i % 9 != 0 else Color(0.10, 0.075, 0.06))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.visible = false
+		add_child(mi)
+		mi.global_position = Vector3(h.o.x + h.w * 0.5, h.z0, h.o.z - h.d * 0.5)
+		_heaps[h.id] = mi
+		if h == _keep():                     # one wall still stands, burnt: it was the only thing in front of the hole in the rock
+			var wall := MeshInstance3D.new()
+			var wb := BoxMesh.new()
+			var up := ground_at(h.o.x + h.w * 0.5, h.o.z - h.d - 6.0) - h.z0 + 0.4
+			wb.size = Vector3(h.w + 3.0, maxf(up, 6.0), 1.2)
+			wall.mesh = wb
+			var wm := StandardMaterial3D.new()
+			wm.albedo_color = Color(0.085, 0.075, 0.07)
+			wm.roughness = 1.0
+			wall.material_override = wm
+			mi.add_child(wall)
+			wall.position = Vector3(0, wb.size.y * 0.5, -h.d * 0.5 - 0.4)
+
+
+func bombed(p: Vector3, r: float) -> int:
+	var n := 0
+	for h: House in _houses:
+		if _ruined.has(h.id):
+			continue
+		var dx := maxf(0.0, maxf(h.o.x - p.x, p.x - h.o.x - h.w))
+		var dz := maxf(0.0, maxf(p.z - h.o.z, h.o.z - h.d - p.z))
+		if dx * dx + dz * dz < r * r:
+			_ruin(h)
+			n += 1
+	return n
+
+
+func ruin_the_rest() -> void:
+	for h: House in _houses:
+		if not _ruined.has(h.id):
+			_ruin(h)
+
+
+func _ruin(h: House) -> void:
+	_ruined[h.id] = true
+	var n: Node3D = _nodes[h.id]
+	var tall: float = h.floors * h.fh + 2.0
+	for c in n.get_children():
+		if c is Light3D or c is VisualInstance3D and str(c.name) in ["Glass", "Detail", "Things", "Inside", "Screens"]:
+			(c as Node3D).visible = false
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		n.visible = false
+		return
+	# down it goes, round the middle of its floor, a little to one side
+	var mid := Vector3(h.o.x + h.w * 0.5, h.z0, h.o.z - h.d * 0.5)
+	var lean := Vector3((0.05 + 0.07 * randf()) * (1.0 if randf() < 0.5 else -1.0), 0.0, (0.05 + 0.08 * randf()) * (1.0 if randf() < 0.5 else -1.0))
+	var secs := 0.9 + tall * 0.085
+	var was := n.transform
+	var heap: Node3D = _heaps.get(h.id)
+	if heap:
+		heap.visible = true
+	var tw := create_tween()
+	tw.tween_interval(0.12 + 0.25 * randf())
+	tw.tween_method(func(k: float) -> void:
+		var b := Basis.from_euler(lean * k)
+		var shake := Vector3(sin(k * 90.0), 0, cos(k * 77.0)) * 0.10 * (1.0 - k)
+		n.transform = Transform3D(b, mid - b * mid + Vector3(0, -tall * k, 0) + shake) * was, 0.0, 1.0, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void: n.visible = false)
+	var gm := get_parent()
+	if gm == null or gm.get("fx") == null:
+		return
+	var fx: Node3D = ruin_fx if is_instance_valid(ruin_fx) else gm.fx
+	# the dust rolls out on every side
+	var per := int(clampf((h.w + h.d) * 1.1, 18.0, 52.0))
+	for i in per:
+		var a := TAU * i / per
+		var d := Vector3(cos(a), 0, sin(a))
+		var p := mid + Vector3(d.x * h.w * 0.5, 0.8 + randf() * 2.0, d.z * h.d * 0.5)
+		fx._puff(p, d * randf_range(4.0, 9.0) + Vector3(0, randf_range(0.6, 2.4), 0), Color(0.52, 0.46, 0.40, 0.75), randf_range(2.0, 3.6), randf_range(8.0, 14.0), randf_range(5.0, 9.0), 0.25, 1.1, 0.0, 1.5)
+	for i in int(clampf(tall * 1.6, 6.0, 40.0)):
+		fx._puff(mid + Vector3(randf_range(-0.5, 0.5) * h.w, randf() * tall, randf_range(-0.5, 0.5) * h.d), Vector3(randf_range(-2, 2), randf_range(0.0, 3.0), randf_range(-2, 2)), Color(0.46, 0.41, 0.36, 0.7), 2.4, randf_range(8.0, 13.0), randf_range(5.0, 8.0), 0.3, 1.2, 0.0, 1.5)
+	fx.wreck_fire(mid + Vector3(randf_range(-0.3, 0.3) * h.w, 1.6, randf_range(-0.3, 0.3) * h.d), 6.0 if tall > 12.0 else 3.6, 3600.0)
+	gm.bank.play("boom/distant", mid, 6.0, 0.55)
 
 
 # ================================================================ the night goes
