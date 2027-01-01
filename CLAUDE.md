@@ -245,6 +245,10 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
   who isn't in `_mine` and must not be tidied away by `_sweep`: the cranes were empty after 4 s without it), `no_shot(who, at)`, `may_go(u, where)`; `brain.low`; `helper.watch_from(node, from, look, secs, words)`: a scene from
   one certain place, whoever of yours stands in the way isn't drawn. An animal that only hops on the ground must never be sent up somewhere: `_kick_at` stayed set, and everybody left that enemy to her for ever.
   Tests: `scripts/dev/crane_check.gd`, `scripts/dev/toys_check.gd`, both with the real keys; `wire_check.sh toys`.
+- **The hundreds at the end of level 13** (2027-01-01, the owner: "aren't rendered well... keep coming out... kill them for a little bit before they get airstriked"): `design/LEVELS.md`, `horde.gd` (who is where, who is
+  hit), `horde_look.gd` (the real soldiers, bent by a shader from a picture of their bones: use it for any crowd). `shots.gd` asks `game.army`, a mission gets `crowd_hit(who, what, dmg)`; `brain.spray` = shoot there.
+  Traps: a Skeleton3D outside the scene tree never moves (the old army glided along in one pose); a lambda keeps the value a local had when it was made; a typed packed array put into an Array is a copy.
+  **A test window takes the keys of whoever works on this Mac**: `root.unfocusable = true` in `_initialize` and never a captured mouse (see `army_check.gd`). Test: `scripts/dev/army_check.gd`.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

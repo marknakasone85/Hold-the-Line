@@ -101,6 +101,7 @@ var scars: Node3D                   # what bullets leave behind (scars.gd)
 var pixel: Node3D                   # the heartbeat sensor and the drone guy (team room)
 var mounted: Node = null            # the one you're using
 var weather: Node3D
+var army: Node3D = null              # the hundreds at the end of the story (horde.gd): bullets ask it, too
 var mines: Node3D
 var ice: Array = []                 # slippery patches: [x, y, r] on the plan
 var night: CanvasLayer
@@ -1330,6 +1331,11 @@ func _knife(dt: float) -> void:
 		return
 	var fwd: Vector3 = -cam.global_basis.z
 	if knife_at == null:
+		var one: Dictionary = army.hit(cam.global_position, fwd, 2.5, 0.35) if is_instance_valid(army) and (wire == null or wire.host) else {}
+		if one.has("id"):                     # one of the hundreds
+			mission.crowd_hit(me, one, 200.0)
+			bank.play("hit/wood", one["p"], 4.0, 0.55)
+			return
 		_ray.from = cam.global_position
 		_ray.to = _ray.from + fwd * 1.7
 		_ray.collision_mask = 1 | 64 | 512
@@ -1516,6 +1522,8 @@ func _auto_step(dt: float) -> void:
 	mission.auto_keys()
 
 
+var _auto_at := Vector3.INF
+
 ## --wire-gun: the test player goes to the nearest fixed gun and shoots at what flies.
 func _auto_gun(dt: float) -> bool:
 	if mounted:
@@ -1525,7 +1533,14 @@ func _auto_gun(dt: float) -> bool:
 			var to: Vector3 = list[0].chest() + list[0].velocity * 0.1 - mounted.eye()
 			_yaw = rotate_toward(_yaw, atan2(-to.x, -to.z), dt * 3.0)
 			_pitch = move_toward(_pitch, atan2(to.y, Vector2(to.x, to.z).length()), dt * 3.0)
-		mounted.use(dt, not list.is_empty() and not mounted.hot and mounted.heat < 0.8)
+		elif is_instance_valid(army):                  # the hundreds at the end of the story
+			if _auto_at == Vector3.INF or fmod(clock, 0.5) < dt:
+				_auto_at = army.someone_for(mounted.eye(), 90.0)
+			if _auto_at != Vector3.INF:
+				var to: Vector3 = _auto_at - mounted.eye()
+				_yaw = rotate_toward(_yaw, atan2(-to.x, -to.z), dt * 3.0)
+				_pitch = move_toward(_pitch, atan2(to.y, Vector2(to.x, to.z).length()), dt * 3.0)
+		mounted.use(dt, (not list.is_empty() or is_instance_valid(army) and _auto_at != Vector3.INF) and not mounted.hot and mounted.heat < 0.8)
 		me.ctl["fire"] = false
 		return true
 	var best: Dictionary = {}

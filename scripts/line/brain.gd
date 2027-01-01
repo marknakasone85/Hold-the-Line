@@ -27,6 +27,8 @@ var tactic := ""                  # what it's doing now (for the test line): "co
 var helping: Node = null
 var holding := Vector3.INF        # the squad: "hold this spot"
 var low := false                 # keeps his head down and waits until he's told (a mission's business)
+var spray := Vector3.INF         # nobody in sight that he knows of: he shoots there (at the hundreds, a mission's business)
+var spray_till := -1.0
 var rush := false                # no more hiding: straight at them (the last of a wave)
 var order := Vector3.INF          # the squad: your own place there (orders.gd)
 var order_look := Vector3.ZERO
@@ -857,6 +859,8 @@ func _aim(dt: float) -> void:
 		at = target.chest() + Vector3(target.velocity.x, 0, target.velocity.z) * 0.06
 		if target.kit_id in ["e_car", "e_truck"] and not game.clear_line(eye, at):          # sandbags in between: over them, at the turret
 			at = target.eye() if target.has_method("eye") else target.global_position + Vector3(0, 2.6, 0)
+	elif spray != Vector3.INF and game.clock < spray_till:
+		at = spray
 	elif awake and known != Vector3.INF and game.clock - seen_t < 7.0 and me.team == 0:
 		at = known + Vector3(0, 1.2, 0)
 	elif me.team == 1 and known != Vector3.INF and game.clock - seen_t < 3.0:
@@ -918,6 +922,11 @@ func _trigger(dt: float, d: float, off: float) -> void:
 			_burst = _rng.randf_range(1.0, 2.2) if id == "mg" else (_rng.randf_range(0.18, 0.55) if bool(me.gun()["g"]["auto"]) else 0.05)
 			if id == "sniper" or id == "launcher":
 				_rest = _rng.randf_range(0.9, 1.6)
+	elif not sees and spray != Vector3.INF and game.clock < spray_till and off < 0.05 and not me.sprinting and str(me.gun()["id"]) != "launcher":
+		_burst -= dt
+		fire = _burst > 0.0
+		if _burst < -0.45:
+			_burst = _rng.randf_range(0.9, 1.8) if str(me.gun()["id"]) == "mg" else _rng.randf_range(0.2, 0.5) if bool(me.gun()["g"]["auto"]) else 0.05
 	# keep their heads down: shoot at where they went
 	elif not sees and (awake and me.team == 0 or order != Vector3.INF) and str(me.gun()["id"]) == "mg" and known != Vector3.INF and game.clock - seen_t < 3.5 and off < 0.08:
 		_burst -= dt

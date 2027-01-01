@@ -140,6 +140,7 @@ func _bullet(who: Node, s: Dictionary, from: Vector3, dir: Vector3, tip: Vector3
 	var looks: bool = w != null and not w.host          # a friend's computer: only what it looks like, the host decides
 	var then: Dictionary = w.back_then(who, from, dir, back) if back >= 0.0 else {}          # {who, at, d}: who stood in the way on the friend's screen
 	var struck := 0                                       # what others see at the end of it: 0 nothing, 1 a wall, 2 somebody
+	var crowd: Dictionary = game.army.hit(from, dir, RANGE, 0.3 if back >= 0.0 else 0.0) if is_instance_valid(game.army) and int(who.team) == 1 else {}          # one of the hundreds (horde.gd)
 	var space := get_world_3d().direct_space_state
 	_q.from = from
 	_q.to = from + dir * RANGE
@@ -157,6 +158,17 @@ func _bullet(who: Node, s: Dictionary, from: Vector3, dir: Vector3, tip: Vector3
 				v.pierced = float(g.get("pierce", 0.0))
 			v.take_hit(float(g["dmg"]) * G.falloff(g, float(then["d"])), from, int(who.uid), then["at"], "bullet")
 			bleed_at(then["at"], dir, 1.0)
+			break
+		if not crowd.is_empty() and (hit.is_empty() or from.distance_to(hit["position"]) > float(crowd["d"])):
+			end = crowd["p"]
+			struck = 2
+			if crowd.has("truck"):
+				if game.fx:
+					game.fx.impact(end, -dir, "metal", 0.3)
+			else:
+				bleed_at(end, dir, 1.0)
+			if not looks:
+				game.mission.crowd_hit(who, crowd, float(g["dmg"]) * G.falloff(g, float(crowd["d"])))
 			break
 		if hit.is_empty():
 			break

@@ -79,8 +79,8 @@ func _build() -> void:
 		_tube(_barrel, Vector3(s * 0.09, 0, 0.42), Vector3(s * 0.13, 0.0, 0.58), 0.016, dark)
 	# a shield with a slot to look through
 	if kind == "hmg":
-		_box(_body, Vector3(-0.36, 0.2, -0.28), Vector3(0.5, 0.62, 0.02), steel)
-		_box(_body, Vector3(0.36, 0.2, -0.28), Vector3(0.5, 0.62, 0.02), steel)
+		_box(_body, Vector3(-0.36, 0.06, -0.28), Vector3(0.5, 0.40, 0.02), steel)          # (low enough to look over: until 2027-01-01 it hid most of what you were meant to shoot at)
+		_box(_body, Vector3(0.36, 0.06, -0.28), Vector3(0.5, 0.40, 0.02), steel)
 	else:                          # a ring sight for things that fly
 		var ring := MeshInstance3D.new()
 		var t := TorusMesh.new()

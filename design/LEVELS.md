@@ -147,6 +147,23 @@ nobody said why. Now, `toy_box.gd`:
 - They wait behind the boxes till it's quiet, nobody can hurt them, and all of them are there at the goodbye. Test: `scripts/dev/toys_check.gd`.
 - Koala and wombat are the quokka's model in another coat (`models_animal_quokka.gd build(3)` and `build(4)`; pictures: `scripts/dev/marsupials_show.gd`).
 
+## Level 13: all of them (2027-01-01)
+
+The owner, about the last scene: "there's like opening of the mountain. A lot of those soldiers aren't rendered well. I think it's good to have them, keep
+coming out, and then you can also kill them for a little bit before they get airstriked."
+- **What was wrong**: they were the roughest far-away shape in plain grey, and they *glided*: a skeleton that isn't in the scene doesn't move its bones,
+  so every "moment of a stride" was the same one. From the middle of the landing pad you couldn't see the roads at all, the fixed guns looked at walls, and a
+  bullet only counted where it hit the ground behind somebody.
+- **Now** (`horde_look.gd`): Scorn's real soldiers, seven kinds, moved by the graphics card: every bone of every move (run, shoot, kneel, fall, fly, FAMILY:
+  sit down) is one line in a small picture, and the shader bends each of them by his own clock. 350 to 550 of them cost 0.6 ms a frame.
+- **The fight** (`mission_fortress.gd` "all of them", `horde.gd`): after the pictures of the mountain they're nearly up here. About 65 seconds, flares over the
+  roads, you're sent to the edge or to one of the four fixed guns (now where they see whole roads), your squad lines the edges. Every bullet, grenade, rocket
+  and the knife counts, and for everybody who falls another one comes out of the mountain. Each one you stop pushes their front line back a little; some run
+  for the top all the time, and whoever gets there becomes a real soldier. Then OVERRUN (they stand right in front of you), then the jets, and whoever lay on
+  the ground is back on their feet. Numbers for Easy, Normal and Hard: `ARMY`.
+- With friends every computer runs the same army (same seed); the host says who falls (`_army_down`).
+- Tests: `scripts/dev/army_check.gd` (real keys: fixed gun, rifle, knife, grenade, to the end; `--looks=` for pictures), `horde_look.gd` (every kind, every move).
+
 ## Goodbye to the animals (the owner's idea)
 
 2026-12-25: "where there is animal allies, there could be like a cool cutscene when the level is complete of the soldiers or fire

@@ -8,7 +8,11 @@ const Troop := preload("res://scripts/line/troop.gd")
 const Horde := preload("res://scripts/line/horde.gd")
 const Men := preload("res://scripts/line/soldier_model.gd")
 const Strike := preload("res://scripts/line/airstrike.gd")
-const MANY := {"easy": 60, "normal": 80, "hard": 100}          # on each of the mountain roads
+const MANY := {"easy": 70, "normal": 90, "hard": 110}          # on each of the mountain roads at the same time; for everybody who falls another one comes
+## The fight against all of them: how long (seconds, after the pictures of the mountain), how many of them may be up on the pad as real soldiers, how
+## many shots a second come up from the roads, and how often one of those hits; how fast their line comes nearer (metres a second; everybody you
+## stop pushes it back a little), and how many run for the top at once.
+const ARMY := {"easy": {"secs": 62.0, "up": 4, "shots": 3.0, "hits": 0.10, "push": 0.16, "rush": 3}, "normal": {"secs": 70.0, "up": 7, "shots": 4.5, "hits": 0.15, "push": 0.20, "rush": 4}, "hard": {"secs": 78.0, "up": 10, "shots": 6.0, "hits": 0.20, "push": 0.24, "rush": 5}}
 
 var troop: Node3D
 var _friends: Array = []           # animals that came along: {node, kind, st, home}
@@ -30,7 +34,7 @@ func shared() -> Array:
 
 
 func shows() -> Array:
-	return ["_army", "_army_falls", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_dust_at"]
+	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_dust_at"]
 
 
 ## With friends (wire.gd): the animals who came along walk on the host's computer.
@@ -54,6 +58,7 @@ func _follow(dt: float) -> void:
 
 
 func _set_up() -> void:
+	Horde.Look.get_ready(game)
 	_check = _spot("beach")
 	for d in level.spots.get("drums", []):
 		game.shots.add_drum(d)
@@ -446,6 +451,7 @@ func _last_stand(dt: float, me: Vector3) -> void:
 				title = "Hold the line"
 				hint = ""
 				counter = ""
+				_fight_t = 0.0
 				var f: Array = level.spots.get("film", [])
 				if f.size() >= 2:
 					_all_film([[4.6, f[0][0], f[0][1], f[0][2]], [4.0, f[1][0], f[1][1], f[1][2]]])
@@ -454,32 +460,27 @@ func _last_stand(dt: float, me: Vector3) -> void:
 				say("sniper", "The mountain. It's opening. There are... I can't count them.", "p3", _horde_at(0), 1.0)
 				say("medic", "That's not a wave. That's all of them.", "p4")
 				game.calls.say("Scorn", "I told you. An army.", 5, "", 0.0)
-		3:                                     # more than anybody can stop
-			counter = "%d of them" % _horde.left()
-			_shoot_at_horde()
-			if _t > 12.0 and _left() < 10 and not _said.has("x1"):
-				_said["x1"] = true
-				_come(12, _from("stairs"), _spot("pad"), ["e_storm", "e_rifle", "e_armor"])
-			if _t > 20.0 and not _said.has("x2"):
-				_said["x2"] = true
-				say("heavy", "I'm out of ammo! No I'm not! ...Now I am!", "p5", Vector3.INF, 1.0)
-				_come(10, _from("west"), _spot("pad"), ["e_storm", "e_rifle"])
-			progress = clampf(1.0 - _horde.front() * 1.02, 0.0, 1.0)
-			progress_text = "The line"
-			if _horde.front() > 0.86 or _t > 48.0:
+		3:                                     # more than anybody can stop, but you can try: for a good minute every one of them can be hit
+			if _film.is_empty():
+				_fight_t += dt
+			_fight(dt, me)
+			if _fight_t > float(_army_of()["secs"]):
 				_phase = 4
 				_t = 0.0
 				progress = -1.0
 				counter = ""
+				tasks = []
+				aim = Vector3.INF
 				title = "OVERRUN"
 				hint = ""
 				game.hud.banner("OVERRUN", "They're through on every side.")
 				game.calls.say(HQ, "All call signs... Home Plate is overr...", 5, "", 0.0)
 				game.bank.play_flat("weather/siren", -6.0, 0.7)
 				all_do("_army_pace", [1.5])        # right up to the edge of the pad
+				all_do("_army_line", [0.0, 1.5])
 				_strikes = 0
 		4:                                     # static. A crackle. And then:
-			_shoot_at_horde()
+			_fight(dt, me)
 			if _t > 4.6 and not _said.has("f0"):
 				_said["f0"] = true
 				Sfx.music_sting("capture")
@@ -513,25 +514,228 @@ func _pad_state(dt: float, me: Vector3, what: String) -> void:
 		game.hud.tip("padback", "Get back to the landing pad! They want it.", 5.0)
 
 
-## Your bullets count against the army as well: where you shoot into it, some of them fall.
-func _shoot_at_horde() -> void:
-	if Engine.get_physics_frames() % 6 != 0:
+# ---- all of them (2027-01-01, the owner: "a lot of those soldiers aren't rendered well. I think it's good to have them, keep coming out, and then you can
+# also kill them for a little bit before they get airstriked"). From the middle of the pad you can't see the roads at all: so the game sends you to the
+# edge and to the four fixed guns, your squad goes there, too, and every bullet of yours can hit one of them (shots.gd -> crowd_hit).
+const EDGES := [["heavy", Vector3(-16.5, 2.1, -27.8), 0], ["sniper", Vector3(16.5, 2.1, -27), 1], ["engineer", Vector3(-20, 0, -9), 2], ["medic", Vector3(24.5, 0, -10.5), 4], ["rifleman", Vector3(20, 0, 1), 3]]          # who, where (from the pad), which road he looks down
+
+var _fight_t := 0.0
+var _aim_t := 0.0
+var _up_t := 0.0
+var _fire_t := 0.0
+var _way_i := 0
+var _line := 12.0
+var _line_t := 0.0
+var _rush_t := 3.0
+var _were := 0                         # so many had fallen
+var _at_edges := false
+
+
+func _army_of() -> Dictionary:
+	return ARMY.get(game.difficulty, ARMY["normal"])
+
+
+func _fight(dt: float, me: Vector3) -> void:
+	if not is_instance_valid(_horde) or not _film.is_empty():
 		return
-	for u in game.people():
-		if u.fired_t <= 0.0:
-			continue
-		var e: Array = game.eyes_of(u)
-		var q := PhysicsRayQueryParameters3D.create(e[0], e[0] + e[1] * 260.0, 1)
-		var h: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(q)
-		if h.is_empty():
-			continue
-		var n: int = _horde.fall(h["position"], 2.2)
-		if n > 0:
-			tell_all("_army_falls", [h["position"], 2.2])
-		if u == game.me:
-			game.stats["kills"] += n
-		elif n > 0:
-			game.wire.tell_to(u.peer, "fell", [mini(n, 30)])
+	var pad := _spot("pad")
+	if not _said.has("go"):
+		_said["go"] = true
+		game.hud.banner("ALL OF THEM!", "Get to the edge, or on a fixed gun. Shoot down the roads!")
+		say("heavy", "To the edge! Shoot down the roads!", "p3b", pad, 1.0)
+		say("sniper", "Flares up! There they are.", "p3c", _horde_at(0), 0.9)
+		game.bank.play("big/rocket_close", pad + Vector3(0, 2, 0), -6.0, 1.6)
+		all_do("_army_flares")
+		_to_the_edges()
+	if _phase == 3:
+		_at_the_line(me)
+		_push(dt)
+	# your squad shoots into the crowd when nobody's nearer
+	_aim_t -= dt
+	if _aim_t <= 0.0:
+		_aim_t = 0.5
+		for u in game.squad():
+			if not u.is_player and u.brain and u.active() and not u.brain.sees:
+				u.brain.spray = _horde.someone_for(u.eye(), 110.0)
+				u.brain.spray_till = game.clock + 0.9
+	# the first ones at the top climb over: now they're soldiers like all the others
+	_up_t -= dt
+	if _up_t <= 0.0:
+		_up_t = 0.7
+		_way_i = (_way_i + 1) % _horde.ways.size()
+		var i: int = _horde.first_up(_way_i)
+		if i >= 0 and game.foes().size() < int(_army_of()["up"]) + (4 if _phase == 4 else 0):
+			var p: Vector3 = _horde.pos[i]
+			var kit: String = ["e_rifle", "e_storm", "e_rifle", "e_rifle", "e_mg", "e_armor", "e_rifle"][_horde.kind[i]]
+			all_do("_army_up", [i])
+			_one(kit, p, pad, 0.4)
+	# and from the roads they shoot up at you
+	_fire_t -= dt
+	if _fire_t <= 0.0:
+		var a := _army_of()
+		_fire_t = randf_range(0.6, 1.4) / float(a["shots"])
+		var us: Array = game.people().filter(func(u): return u.active())
+		if not us.is_empty():
+			var u: Node = us.pick_random()
+			var from: Vector3 = _horde.shoot_at(u, 75.0)
+			if from != Vector3.INF:
+				tell_all("_army_shoots", [from, u.eye()])
+				u.suppressed = minf(1.0, u.suppressed + 0.12)
+				if randf() < float(a["hits"]):
+					u.take_hit(9.0, from, 0, u.chest(), "bullet")
+
+
+## Their front line comes nearer. Everybody who falls holds it up. And now and then a few of them run for it.
+func _push(dt: float) -> void:
+	var a := _army_of()
+	_line = clampf(_line - float(a["push"]) * dt + 0.05 * (_horde.stopped - _were), 1.5, 14.0)
+	_were = _horde.stopped
+	_line_t -= dt
+	if _line_t <= 0.0:
+		_line_t = 1.0
+		all_do("_army_line", [_line, 2.3], false)
+	_rush_t -= dt
+	if _rush_t <= 0.0 and _horde.rushing() < int(a["rush"]) * 4:
+		_rush_t = randf_range(0.9, 1.9)
+		var ids: Array = _horde.first_of(randi() % _horde.ways.size(), int(a["rush"]))
+		if not ids.is_empty():
+			all_do("_army_rush", [ids], false)
+
+
+func _at_the_line(me: Vector3) -> void:
+	var pad := _spot("pad")
+	counter = "%d stopped. They keep coming!" % _horde.stopped
+	tasks = [["Shoot down the roads", false, "from the edge of the landing pad"], ["Use a fixed gun", game.mounted != null, "hold E: it never runs out"]]
+	progress = clampf(_line / 14.0, 0.03, 1.0)
+	progress_text = "The line"
+	# where to: the nearest fixed gun up here that looks down a road (not when you're on one, or at the edge already)
+	aim = Vector3.INF
+	aim_name = ""
+	if game.mounted == null and _fight_t < 40.0:
+		var best := 60.0
+		for u in game.uses:
+			var p: Vector3 = u["pos"]
+			if str(u["id"]) == "mount" and p.distance_to(pad) < 40.0 and p.distance_to(me) < best:
+				best = p.distance_to(me)
+				aim = p
+				aim_name = "Fixed gun: hold E"
+	if _fight_t > 14.0:
+		say("medic", "For every one we stop, two more come out!", "q1", _horde_at(1))
+	if _fight_t > 26.0 and not _said.has("q2"):
+		_said["q2"] = true
+		supply(pad, "padcrate2")
+	if _fight_t > 34.0:
+		say("heavy", "I'm out of ammo! No I'm not! ...Now I am!", "p5", Vector3.INF, 1.0)
+	if _fight_t > 42.0 and not _said.has("x1"):          # and some who know the stairs
+		_said["x1"] = true
+		_come(5, _from("stairs"), pad, ["e_storm", "e_rifle", "e_armor"])
+	if _fight_t > 48.0:
+		say("sniper", "I've stopped counting. There's no end to them.", "q3", _horde_at(3))
+	if _fight_t > float(_army_of()["secs"]) - 9.0 and not _said.has("q4"):
+		_said["q4"] = true
+		all_do("_army_pace", [1.3])
+		say("engineer", "They're getting up here! On every side!", "q5", pad, 0.9)
+	if me.distance_to(pad) > 46.0:
+		game.hud.tip("padback", "Get back to the landing pad! They want it.", 5.0)
+
+
+## Your squad lines the edges. (What you've ordered with X counts more.)
+func _to_the_edges() -> void:
+	_at_edges = true
+	var pad := _spot("pad")
+	for e in EDGES:
+		for u in game.squad():
+			if u.is_player or u.brain == null or u.kit_id != e[0] or not u.active() or game.orders.active.has(game.orders.team_of(u.kit_id)):
+				continue
+			var w: Dictionary = _horde.ways[int(e[2]) % _horde.ways.size()]
+			var p: Vector3 = level.near(pad + (e[1] as Vector3))
+			u.brain.send(p, (_horde._on(w, float(w["len"]) - 45.0)[0] as Vector3) - p)
+
+
+## A bullet of one of you has hit one of them. Only the host decides who falls.
+func crowd_hit(who: Node, what: Dictionary, dmg: float) -> void:
+	if not is_instance_valid(_horde):
+		return
+	var n := 0
+	if what.has("truck"):
+		if not _horde.truck_shot(what["truck"], dmg):
+			_mark_hit(who, false)
+			return
+		n = 6
+		all_do("_army_truck", [what["truck"]])
+	else:
+		if not _horde.shot(what["id"], dmg):
+			_mark_hit(who, false)
+			return
+		n = 1
+		all_do("_army_down", [[what["id"]], who.global_position])
+	_mark_hit(who, true)
+	_counts_for(who, n)
+
+
+func _mark_hit(who: Node, down: bool) -> void:
+	if who == game.me:
+		game.stats["hits"] += 1
+		game.hud.on_hit(false, down)
+	elif who.is_player:
+		game.wire.tell_to(who.peer, "hit", [false, down])
+
+
+func _counts_for(who: Node, n: int) -> void:
+	if who == game.me:
+		game.stats["kills"] += n
+	elif is_instance_valid(who) and who.is_player:
+		game.wire.tell_to(who.peer, "fell", [mini(n, 30)])
+
+
+## Grenades, rockets, drums.
+func _blast(p: Vector3, r: float, who: Node) -> void:
+	super(p, r, who)
+	if not is_instance_valid(_horde) or game.wire and not game.wire.host:
+		return
+	var n: int = _horde.fall(p, r * 0.85)
+	if n > 0:
+		tell_all("_army_falls", [p, r * 0.85])
+		if who:
+			_mark_hit(who, true)
+			_counts_for(who, n)
+
+
+func _army_down(ids: Array, from: Vector3) -> void:
+	if is_instance_valid(_horde):
+		_horde.down(ids, from)
+
+
+func _army_line(metres: float, gap: float) -> void:
+	if is_instance_valid(_horde):
+		_horde.line = metres
+		_horde.gap = gap
+
+
+func _army_flares() -> void:
+	if is_instance_valid(_horde):
+		_horde.close_in()
+		_horde.light_up()
+
+
+func _army_rush(ids: Array) -> void:
+	if is_instance_valid(_horde):
+		_horde.rush(ids)
+
+
+func _army_up(i: int) -> void:
+	if is_instance_valid(_horde):
+		_horde.gone(i)
+
+
+func _army_truck(k: int) -> void:
+	if is_instance_valid(_horde):
+		_horde.truck_down(k)
+
+
+func _army_shoots(from: Vector3, head: Vector3) -> void:
+	if is_instance_valid(_horde):
+		_horde.show_shot(from, head)
 
 
 func _horde_at(i: int) -> Vector3:
@@ -553,8 +757,11 @@ func _army(luck: int, along: float, began: float) -> void:
 	seed(luck)
 	_horde = Horde.new()
 	game.add_child(_horde)
+	game.army = _horde
 	_horde.setup(game, level.spots.get("horde_ways", []), int(MANY.get(game.difficulty, 80)))
 	randomize()
+	_horde.focus = _spot("pad")
+	_horde.line = 12.0
 	_horde.ahead(along + clampf(game.clock - began, 0.0, 90.0) * Horde.RUN)
 
 
@@ -608,6 +815,12 @@ const LEAD := 2.6                          # a jet needs 3.4 s to its first bomb
 const CUT := 4.3
 
 func _air_support() -> void:
+	for u in game.people() + game.squad():          # the jets were just in time: whoever lay there is up again, and nothing happens to anybody any more
+		if u.downed and u.alive:
+			u.get_up(1.0)
+		if u.is_player:
+			u.hp = maxf(u.hp, u.max_hp * 0.7)
+			game.safe_until[u.uid] = game.clock + 60.0
 	all_do("_watch", [true], false)            # you watch this one
 	all_do("_army_pace", [0.8])
 	var runs: Array = level.spots.get("strikes", [])          # [from, to, camera, look, zoom]: the place knows where the sea is
@@ -638,6 +851,12 @@ func _air_support() -> void:
 func _after_film(_dt: float) -> void:
 	if _t < _film_secs:
 		return
+	if _at_edges:
+		_at_edges = false
+		for u in game.squad():
+			if not u.is_player and u.brain:
+				u.brain.recall()
+				u.brain.spray = Vector3.INF
 	for u in game.foes():                       # nobody feels like fighting any more
 		if u.brain:
 			u._die(Vector3.ZERO, "gave up", false)

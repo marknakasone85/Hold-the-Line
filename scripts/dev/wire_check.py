@@ -55,6 +55,7 @@ for n in range(1, 14):
 TESTS["string"] = ["the rat's green string through the minefield", 45, HOST + " --people=2 --line-level=4 --line-step=1", [JOIN], [0]]
 TESTS["sloth"] = ["Flash shows you what he does, and both of you see it", 60, HOST + " --people=2 --line-level=7 --line-step=2 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["driver"] = ["the last bulldozer, and the driver behind you", 420, HOST + " --people=2 --line-level=7 --line-step=5 --farewell", [JOIN + " --farewell"], [0]]
+TESTS["army"] = ["the hundreds at the end: both see the same ones fall, and the friend's fixed gun counts", 260, HOST + " --people=2 --line-level=13 --line-step=6 --difficulty=easy", [JOIN + " --wire-gun"], [0]]
 TESTS["toys"] = ["the boxes that say TOYS, and what the quokkas bring", 300, HOST + " --people=2 --line-level=9 --line-step=3 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --line-level=7 --line-step=7 --farewell", [JOIN + " --farewell"], [0]]
 # the animals (helper.gd): both are told what it's for, whoever sends it sees it at work, both hear what it has done
@@ -250,6 +251,8 @@ def run(name, port):
             over += 1
             if over > 6:          # both have seen the end: that's all
                 break
+        if name == "army" and Log(paths[0]).has("title=Get on the helicopter"):
+            break
         if name == "toys" and Log(paths[0]).has("STEP 4 "):
             break
         if name.startswith("catch_") and all("LINE the arrest is over" in Log(x).text for x in paths):
@@ -315,6 +318,21 @@ def judge(name, h, f, fs):
         ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))
         compare(h, f)
         things(h, f)
+    if name == "army":
+        r = [{int(a): (int(b), int(c), float(d), int(e), dict((int(q.split(":")[0]), (int(q.split(":")[1]), float(q.split(":")[2]))) for q in w.split(","))) for a, b, c, d, e, w in
+              re.findall(r"LINE army c=(\d+) stopped=(\d+) left=(\d+) line=([\d.]+) trucks=(\d+) where=(\S+)", x.text)} for x in (h, f)]
+        both = sorted(set(r[0]) & set(r[1]))
+        ok("both have the army", len(both) > 15, "%d moments" % len(both))
+        d = [abs(r[0][k][0] - r[1][k][0]) for k in both]
+        ok("the same number has fallen", bool(d) and max(d) <= 12, "at most %d apart, in the end %d and %d" % (max(d or [99]), r[0][both[-1]][0], r[1][both[-1]][0]) if both else "")
+        m = [abs(r[0][k][4][i][1] - r[1][k][4][i][1]) for k in both for i in r[0][k][4] if i in r[1][k][4] and r[0][k][4][i][0] == r[1][k][4][i][0] and r[0][k][4][i][1] > 0]
+        m.sort()
+        ok("the same people are at the same places", bool(m) and m[len(m) // 2] < 1.0 and m[int(len(m) * 0.9)] < 4.0, "half of them within %.2f m, nine out of ten within %.2f m" % (m[len(m) // 2], m[int(len(m) * 0.9)]) if m else "")
+        last = f.rows[max(f.rows)]
+        ok("the friend's fixed gun stops them", last["kills"] > 25, "%d" % last["kills"])
+        ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))
+        compare(h, f)
+        smooth(f)
     if name == "toys":
         o = [re.findall(r"LINE box (\d) is open, the (\d)\. one", x.text) for x in (h, f)]
         ok("three boxes, open on both, in the same order", len(o[0]) == 3 and o[0] == o[1], str(o))

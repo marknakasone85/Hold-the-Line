@@ -291,6 +291,11 @@ func _used(_u: Dictionary) -> void:
 	pass
 
 
+## Somebody of yours has hit one of the hundreds (horde.gd): {id or truck, p, d}.
+func crowd_hit(_who: Node, _what: Dictionary, _dmg: float) -> void:
+	pass
+
+
 func _blast(_p: Vector3, _r: float, _who: Node) -> void:
 	pass
 
