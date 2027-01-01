@@ -155,7 +155,8 @@ coming out, and then you can also kill them for a little bit before they get air
   so every "moment of a stride" was the same one. From the middle of the landing pad you couldn't see the roads at all, the fixed guns looked at walls, and a
   bullet only counted where it hit the ground behind somebody.
 - **Now** (`horde_look.gd`): Scorn's real soldiers, seven kinds, moved by the graphics card: every bone of every move (run, shoot, kneel, fall, fly, FAMILY:
-  sit down) is one line in a small picture, and the shader bends each of them by his own clock. 350 to 550 of them cost 0.6 ms a frame.
+  sit down) is one line in a small picture, and the shader bends each of them by his own clock. 550 of them cost about 1.5 ms a frame on this Mac, most of it working out
+  where each one goes (`scripts/dev/army_cost.gd`; measure with nothing else running).
 - **The fight** (`mission_fortress.gd` "all of them", `horde.gd`): after the pictures of the mountain they're nearly up here. About 65 seconds, flares over the
   roads, you're sent to the edge or to one of the four fixed guns (now where they see whole roads), your squad lines the edges. Every bullet, grenade, rocket
   and the knife counts, and for everybody who falls another one comes out of the mountain. Each one you stop pushes their front line back a little; some run
