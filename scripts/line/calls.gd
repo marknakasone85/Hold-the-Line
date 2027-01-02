@@ -58,6 +58,16 @@ func _exit_tree() -> void:
 
 
 ## Whoever is talking stops: something is said now that can't wait.
+## Forget what's waiting, but for the newest `keep` important lines (something has happened, and all that was about before).
+func drop(keep: int) -> void:
+	while _queue.size() > keep:
+		_queue.pop_front()
+	if keep == 0 and _talking:
+		DisplayServer.tts_stop()
+		_talking = false
+		_gap = 0.1
+
+
 func hush() -> void:
 	if _talking and _spoke:
 		DisplayServer.tts_stop()

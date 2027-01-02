@@ -71,7 +71,7 @@ func no_key(kind: String) -> bool:
 
 
 func key_word(else_: String) -> String:
-	return str(row().get("f", else_)) if not _now.is_empty() else else_
+	return str(_now.get("word", row().get("f", else_))) if not _now.is_empty() else else_
 
 
 ## For somebody who's down, when the dog is on his way ("" = he isn't).

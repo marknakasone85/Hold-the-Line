@@ -38,7 +38,7 @@ TESTS = {
     "wholeflags": ["capture the flag, to the end", 1800, HOST + " --people=2 --line-level=2 --line-mode=flags", [JOIN], [0]],
     "wholeforce": ["a quick battle, to the end", 1800, HOST + " --people=2 --line-level=5 --line-mode=force --army=all", [JOIN], [0]],
     "force": ["a quick battle together", 200, HOST + " --people=2 --line-level=2 --line-mode=force --army=storm", [JOIN], [0]],
-    "ending": ["the end of the story, with everybody in the last scene", 330, HOST + " --people=2 --line-level=13 --line-step=6 --farewell --difficulty=easy", [JOIN + " --farewell"], [0]],
+    "ending": ["the end of the story, with everybody in the last scene", 420, HOST + " --people=2 --line-level=13 --line-step=6 --farewell --difficulty=easy", [JOIN + " --farewell"], [0]],
     "next": ["the last step, and NEXT LEVEL, together", 190, HOST + " --people=2 --line-step=7 --wire-next=4", [JOIN], [0]],
     "full": ["a whole mission, two of you, and on to the next level", 1500, HOST + " --people=2 --wire-next=5", ["--wifi-find --line-auto"], [0]],
 }
@@ -55,7 +55,7 @@ for n in range(1, 14):
 TESTS["string"] = ["the rat's green string through the minefield", 45, HOST + " --people=2 --line-level=4 --line-step=1", [JOIN], [0]]
 TESTS["sloth"] = ["Flash shows you what he does, and both of you see it", 60, HOST + " --people=2 --line-level=7 --line-step=2 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["driver"] = ["the last bulldozer, and the driver behind you", 420, HOST + " --people=2 --line-level=7 --line-step=5 --farewell", [JOIN + " --farewell"], [0]]
-TESTS["army"] = ["the hundreds at the end: both see the same ones fall, and the friend's fixed gun counts", 260, HOST + " --people=2 --line-level=13 --line-step=6 --difficulty=easy", [JOIN + " --wire-gun"], [0]]
+TESTS["army"] = ["the hundreds at the end: both see the same ones fall, and the friend's fixed gun counts", 340, HOST + " --people=2 --line-level=13 --line-step=6 --difficulty=easy", [JOIN + " --wire-gun"], [0]]
 TESTS["toys"] = ["the boxes that say TOYS, and what the quokkas bring", 300, HOST + " --people=2 --line-level=9 --line-step=3 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --line-level=7 --line-step=7 --farewell", [JOIN + " --farewell"], [0]]
 # the animals (helper.gd): both are told what it's for, whoever sends it sees it at work, both hear what it has done
@@ -251,8 +251,10 @@ def run(name, port):
             over += 1
             if over > 6:          # both have seen the end: that's all
                 break
-        if name == "army" and Log(paths[0]).has("title=Get on the helicopter"):
-            break
+        if name == "army" and all("LINE rally 7" in Log(x).text for x in paths):          # the dog has got everybody up, for both
+            over += 1
+            if over > 6:
+                break
         if name == "toys" and Log(paths[0]).has("STEP 4 "):
             break
         if name.startswith("catch_") and all("LINE the arrest is over" in Log(x).text for x in paths):
@@ -328,6 +330,10 @@ def judge(name, h, f, fs):
         m = [abs(r[0][k][4][i][1] - r[1][k][4][i][1]) for k in both for i in r[0][k][4] if i in r[1][k][4] and r[0][k][4][i][0] == r[1][k][4][i][0] and r[0][k][4][i][1] > 0]
         m.sort()
         ok("the same people are at the same places", bool(m) and m[len(m) // 2] < 1.0 and m[int(len(m) * 0.9)] < 4.0, "half of them within %.2f m, nine out of ten within %.2f m" % (m[len(m) // 2], m[int(len(m) * 0.9)]) if m else "")
+        o = [re.findall(r"LINE rally (\d): (\d) down", x.text) for x in (h, f)]
+        ok("the animals' half minute: both see every part of it", all([int(a) for a, b in q] == [1, 2, 3, 4, 5, 6, 7] for q in o), str(o))
+        ok("and the whole team is down for both", all(any(int(b) >= 3 for a, b in q if a in "234") for q in o))
+        ok("Flash has somebody's gun for both, and gives it back", all("rally 5: " in x.text and "Flash has the " in x.text.split("LINE rally 5")[1][:60] and "has no gun" in x.text.split("LINE rally 7")[1][:60] for x in (h, f)) if all("LINE rally 7" in x.text for x in (h, f)) else False)
         last = f.rows[max(f.rows)]
         ok("the friend's fixed gun stops them", last["kills"] > 25, "%d" % last["kills"])
         ok("nothing was refused", not h.has("this isn't allowed") and not f.has("this isn't allowed"))

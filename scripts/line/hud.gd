@@ -144,6 +144,12 @@ func banner(what: String, next := "", now := false) -> void:
 	_ban_t = 5.0
 
 
+## Away with it: something else is on the screen now.
+func no_banner() -> void:
+	_ban_t = 0.0
+	_ban_next = []
+
+
 ## Nothing else is being said in the middle (a tip that has only just begun can wait).
 func quiet() -> bool:
 	return _ban_t <= 0.0 and _ban_next.is_empty() and (_tips.is_empty() or _tip_t < 0.4) and map.k < 0.5
@@ -568,6 +574,8 @@ func _paint_squad(sz: Vector2) -> void:
 		var job := str(JOBS.get(s.kit_id, ""))
 		if s.downed:
 			job = ("WOUNDED  %d s" if Settings.blood else "NEEDS A HAND  %d s") % int(s.bleed)
+			if s.bleed > 900.0 or game.mission.stays_down(s):          # (only the dog can do that)
+				job = "DOWN"
 		_txt(Vector2(212, y), job, 14, Color(c, 0.8))
 		var w := 74.0
 		if s.active():
@@ -646,6 +654,11 @@ func _paint_guns(r: Vector2, me: Node) -> void:
 	x -= 6.0
 	for key in [3, 2, 1]:
 		var i: int = game.gun_at(key)
+		if key == 2 and game.lent:             # somebody else is using it
+			x = _tile(x, y, 104.0, h, "2", "Flash has it", false, false)
+			Icons.paint(draw, str(me.guns[0]["id"]), Vector2(x + 20, y + 2), 72.0, Color(INK, 0.16), me.guns[0].get("fit", {}))
+			x -= 6.0
+			continue
 		if i < 0:
 			continue
 		var s: Dictionary = me.guns[i]

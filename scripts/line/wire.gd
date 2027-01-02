@@ -1475,7 +1475,7 @@ func got_ask(pid: int, e: int, what: String, args: Array) -> void:
 					break
 		"help":
 			var v: Node = game.by_uid(args[0])
-			if v and v.downed and v.alive and v.team == u.team and v.global_position.distance_to(u.global_position) < 3.4 and _may(f, what, 0.8):
+			if v and v.downed and v.alive and v.team == u.team and not m.stays_down(v) and v.global_position.distance_to(u.global_position) < 3.4 and _may(f, what, 0.8):
 				v.get_up()
 				tell_to(pid, "helped", [v.uid])
 				game.calls.on_revived(u, v)

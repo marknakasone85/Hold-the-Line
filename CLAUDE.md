@@ -252,6 +252,9 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
 - **Tanks behind the crowd, and the flight home** (2027-01-01, the owner: infantry first, "many tanks etc behind them but they don't come into play, the air support gets them and then also bombs the whole
   compound", and the team teases Scorn in the helicopter): `horde.gd COLUMN`, `home.gd` (the very last scene, its own cabin and its own smoke), `place_fortress.gd bombed()`. What and why: `design/LEVELS.md`.
   Sitting on a bench: `soldier_move.gd POSES bench*`. Tests: `scripts/dev/home_show.gd` (`--skip`, `--looks=`), `army_check.gd`, `wire_check.sh army ending`.
+- **The animals' half minute before the jets** (2027-01-02, the owner's own scene, his words in `design/LEVELS.md`): your team goes down, B = Matilda kicks a demo charge into the crowd, F = Flash takes your main gun,
+  quokkas bring grenades in fours, gorillas drum and throw, then the jets, and Bruno gets your team up. `scripts/line/rally.gd` (host decides, `stage` shared). `game.lent` = your gun is with somebody else;
+  `mission.stays_down(u)` = only the dog gets him up. Test with the real keys: `scripts/dev/rally_check.gd` (`--idle`: nobody presses anything, it must go on all the same).
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and

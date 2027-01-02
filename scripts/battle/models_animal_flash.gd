@@ -10,6 +10,7 @@ extends RefCounted
 ##   sit true, eat true (chews what's in his right hand, node "Hold"; eyes shut), reach 0..1 (an open hand: a leaf, please)
 ##   plant true    puts something down in front of him (node "Carry" between his hands until TIMES.plant.down) and pats it
 ##   shrug true
+##   gun true      a rifle in both hands at his chest (rally.gd puts it there: GRIP), as steady as a rock and very pleased
 ##   slap          a number that goes up by one: each time ONE giant slap (TIMES.slap): the right arm goes back and up while the
 ##                 hand grows to 3.5 times its size, then a sweep from his right to his left; it hits at SLAP_AT
 ## Nodes right under the model: Hold / Hold2 (in the right / left hand: +Y out of the fist at the thumb's side, +Z out of the
@@ -60,7 +61,7 @@ static func build(who := "flash") -> Node3D:
 		_all[who] = _make(who)
 	var made: Dictionary = _all[who]
 	var rig: Kit.Rig = made["rig"]
-	var m := Kit.spawn("flash", rig, made["mesh"], made["mat"], {"hg": -1.0, "sn": 0.0, "si": 0.0, "ea": 0.0, "rc": 0.0, "pl": 0.0, "su": 0.0, "wv": 0.0, "wa": 0.0,
+	var m := Kit.spawn("flash", rig, made["mesh"], made["mat"], {"hg": -1.0, "sn": 0.0, "si": 0.0, "ea": 0.0, "rc": 0.0, "pl": 0.0, "su": 0.0, "wv": 0.0, "gu": 0.0, "wa": 0.0,
 		"slap": [-1, -1.0], "pt": 0.0, "shh": 2.0, "sw": 0.0, "hs": 1.0})
 	var a: Dictionary = m.get_meta("an")
 	var sk := m.get_node("Skeleton") as Skeleton3D
@@ -475,6 +476,8 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	var pl := _to(a, "pl", _yes(st, "plant"), dt, 5.0) * free
 	var su := _to(a, "su", _yes(st, "shrug"), dt, 4.0) * free
 	var wv := _to(a, "wv", _yes(st, "wave"), dt, 2.0)
+	var gu := _to(a, "gu", _yes(st, "gun"), dt, 4.0) * free
+	var jig := gu * sin(t * 96.0)
 	a["pt"] = float(a["pt"]) + dt if bool(st.get("plant", false)) else 0.0
 	var c: float = a["c"]
 	var sinc := sin(c)
@@ -516,6 +519,8 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	pel.y -= 0.010 * su
 	cp += 0.06 * su
 	cp += 0.03 * rc
+	pit += 0.07 * gu
+	cp += (0.05 + 0.010 * jig) * gu
 	pit -= 0.10 * rc
 	# ---- the slap, all 2.6 seconds of it
 	var E := 0.0
@@ -565,7 +570,8 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	var hy := lerpf(ly + bend * 0.4, 0.75 * peer, sn)
 	var hx := lp * 0.8 - 0.03
 	var hz := 0.10 * sin(t * 0.62 + sd * 2.0) * (1.0 - 0.6 * mw) + 0.05 * sinc * g
-	hy *= 1.0 - maxf(maxf(rc, ea), pl) * 0.8
+	hy *= 1.0 - maxf(maxf(maxf(rc, ea), pl), gu) * 0.8
+	hz += 0.02 * jig
 	hx += -0.10 * ea - 0.42 * pl + 0.06 * su + 0.05 * rc
 	hz += 0.16 * rc + 0.20 * su + 0.13 * ea * sin(t * 1.4) + 0.07 * wv * sin(t * 1.9)
 	var see := 0.0
@@ -580,7 +586,7 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	# ---- the face
 	var ch := ea * (0.5 + 0.5 * sin(t * 0.5)) + ea * 0.5
 	var cq := t * 6.5
-	var grin := maxf(maxf(0.35 * wv, 0.5 * ea), E * (0.35 * wind + 0.65 * Kit.ss(2.0, 2.2, ts)))
+	var grin := maxf(maxf(maxf(0.35 * wv, 0.5 * ea), gu), E * (0.35 * wind + 0.65 * Kit.ss(2.0, 2.2, ts)))
 	ps.local(B["Mouth"], Quaternion.from_euler(Vector3(0.04 * ch * sin(cq), 0.0, 0.07 * ch * cos(cq) + 0.10 * su)), Vector3(0.010 * ch * cos(cq), 0.006 * ch * sin(cq) - 0.004 * su + 0.003 * grin, 0.0))
 	ps.scale(B["Mouth"], Vector3(1.0 + 0.10 * grin - 0.10 * su - 0.08 * ch * sin(cq), 1.0 + 0.06 * ch * cos(cq), 1.0 + 0.05 * smear))
 	var lift := Kit.ss(0.98, 1.16, ts) * (1.0 - Kit.ss(1.66, 1.72, ts)) if ts >= 0.0 else 0.0        # one eyebrow, slowly
@@ -698,6 +704,14 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 			q = q.slerp(_hand(Vector3(0.25 + 0.55 * wq, 1.0, 0.0), Vector3(0, 0.1, -1.0)), wv * free)
 			pole = pole.lerp(Vector3(1.0, -0.4, 0.2), wv * free)
 			bent = lerpf(bent, -0.05, wv * free)
+		if gu > 0.0:                                    # your gun: one hand at the grip, the other under the barrel
+			var at_ := Vector3(0.060, 0.470, -0.190) + Vector3(0, 0, 0.012 * absf(jig))
+			var gq := _hand(Vector3(-0.35, -0.45, -0.85), Vector3(-1.0, 0.0, 0.25)) if i == 1 else _hand(Vector3(0.75, 0.30, -0.55), Vector3(0.10, 1.0, 0.15))
+			at_ += Vector3(0.0, -0.030, 0.010) if i == 1 else Vector3(-0.010, 0.005, -0.235)
+			p = p.lerp(at_ - gq * Vector3(0, -0.060, 0.018), gu)
+			q = q.slerp(gq, gu)
+			pole = pole.lerp(Vector3(sg * 0.9, -0.9, 0.3), gu)
+			bent = lerpf(bent, -0.95, gu)
 		if shh > 0.0 and i == 1:                        # shhh
 			p = p.lerp(lips + hq2 * Vector3(0.034, -0.142, -0.050), shh)
 			q = q.slerp(hq2 * _hand(Vector3(-0.20, 1.0, 0.16), Vector3(-0.90, -0.05, 0.55)), shh)

@@ -8,6 +8,7 @@ const Troop := preload("res://scripts/line/troop.gd")
 const Horde := preload("res://scripts/line/horde.gd")
 const Men := preload("res://scripts/line/soldier_model.gd")
 const Strike := preload("res://scripts/line/airstrike.gd")
+const Rally := preload("res://scripts/line/rally.gd")
 const MANY := {"easy": 70, "normal": 90, "hard": 110}          # on each of the mountain roads at the same time; for everybody who falls another one comes
 ## The fight against all of them: how long (seconds, after the pictures of the mountain), how many of them may be up on the pad as real soldiers, how
 ## many shots a second come up from the roads, and how often one of those hits; how fast their line comes nearer (metres a second; everybody you
@@ -20,6 +21,8 @@ var _scorn: Node3D
 var _boss: Node3D                  # him before you catch him: he looks out to sea, and turns round when you come in
 var _boss_st := {"speed": 0.0}
 var _bird: Node3D
+var rally: Node3D                  # the last half minute before the jets: everybody's down but you, and the animals take over (rally.gd)
+var _landed := false
 var _horde: Node3D
 var _film: Array = []              # what the camera shows: [seconds, from, to, zoom]
 var _film_t := 0.0
@@ -30,11 +33,11 @@ var _air: Array = []
 
 
 func shared() -> Array:
-	return ["troop.friends", "troop.bananas", "troop.wild_t", "troop.rest_t"]
+	return ["troop.friends", "troop.bananas", "troop.wild_t", "troop.rest_t", "rally.stage"]
 
 
 func shows() -> Array:
-	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_home", "_dust_at"]
+	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_home", "_dust_at", "_rally_off", "_rally_hit", "_rally_pack", "_rally_kick", "_rally_puff", "_rally_gun", "_rally_lend", "_rally_throws", "_rally_back", "_rally_quiet", "_rally_takes", "_rally_crate"]
 
 
 ## With friends (wire.gd): the animals who came along walk on the host's computer.
@@ -91,6 +94,9 @@ func _set_up() -> void:
 	if game.wire:
 		game.wire.cast("troop", troop)
 		game.wire.cast("friends", self)
+	rally = Rally.new()
+	game.add_child(rally)
+	rally.setup(game, self)
 
 
 func _ride() -> void:
@@ -461,10 +467,14 @@ func _last_stand(dt: float, me: Vector3) -> void:
 				say("medic", "That's not a wave. That's all of them.", "p4")
 				game.calls.say("Scorn", "I told you. An army.", 5, "", 0.0)
 		3:                                     # more than anybody can stop, but you can try: for a good minute every one of them can be hit
-			if _film.is_empty():
+			if _film.is_empty() and not rally.ran():
 				_fight_t += dt
 			_fight(dt, me)
-			if _fight_t > float(_army_of()["secs"]):
+			if rally.ran():
+				rally.tick(dt)
+			elif _fight_t > float(_army_of()["secs"]) - 18.0 and is_instance_valid(_horde):
+				rally.begin()
+			if rally.stage == Rally.OVER:
 				_phase = 4
 				_t = 0.0
 				progress = -1.0
@@ -481,6 +491,7 @@ func _last_stand(dt: float, me: Vector3) -> void:
 				_strikes = 0
 		4:                                     # static. A crackle. And then:
 			_fight(dt, me)
+			rally.tick(dt)
 			if _t > 4.6 and not _said.has("f0"):
 				_said["f0"] = true
 				Sfx.music_sting("capture")
@@ -494,7 +505,11 @@ func _last_stand(dt: float, me: Vector3) -> void:
 		5:
 			_after_film(dt)
 		6:
+			rally.tick(dt)
 			counter = "%d m to the helicopter" % int(me.distance_to(aim))
+			if _landed and rally.stage == Rally.DONE:          # everybody's on their feet
+				_landed = false
+				offer_ride(_bird, _spot("pickup"), "get on, with Scorn", "Helicopter", _away)
 		7:
 			var bye: Array = level.spots.get("bye", [])
 			if _t > 3.6 and bye.size() >= 2 and not _said.has("bye"):       # the last pictures: off into the sun, and the island behind them
@@ -548,7 +563,8 @@ func _fight(dt: float, me: Vector3) -> void:
 		all_do("_army_flares")
 		_to_the_edges()
 	if _phase == 3:
-		_at_the_line(me)
+		if not rally.ran():
+			_at_the_line(me)
 		_push(dt)
 	# your squad shoots into the crowd when nobody's nearer
 	_aim_t -= dt
@@ -564,7 +580,7 @@ func _fight(dt: float, me: Vector3) -> void:
 		_up_t = 0.7
 		_way_i = (_way_i + 1) % _horde.ways.size()
 		var i: int = _horde.first_up(_way_i)
-		if i >= 0 and game.foes().size() < int(_army_of()["up"]) + (4 if _phase == 4 else 0):
+		if i >= 0 and game.foes().size() < int(_army_of()["up"]) + (4 if _phase == 4 and not rally.ran() else 0):
 			var p: Vector3 = _horde.pos[i]
 			var kit: String = ["e_rifle", "e_storm", "e_rifle", "e_rifle", "e_mg", "e_armor", "e_rifle"][_horde.kind[i]]
 			all_do("_army_up", [i])
@@ -581,7 +597,7 @@ func _fight(dt: float, me: Vector3) -> void:
 			if from != Vector3.INF:
 				tell_all("_army_shoots", [from, u.eye()])
 				u.suppressed = minf(1.0, u.suppressed + 0.12)
-				if randf() < float(a["hits"]):
+				if randf() < float(a["hits"]) * (0.5 if rally.on() else 1.0):
 					u.take_hit(9.0, from, 0, u.chest(), "bullet")
 
 
@@ -707,6 +723,8 @@ func _blast(p: Vector3, r: float, who: Node) -> void:
 		if who:
 			_mark_hit(who, true)
 			_counts_for(who, n)
+	if who and r < 7.0:
+		rally.boomed(who)
 
 
 func _army_down(ids: Array, from: Vector3) -> void:
@@ -824,7 +842,7 @@ const CUT := 4.3
 
 func _air_support() -> void:
 	for u in game.people() + game.squad():          # the jets were just in time: whoever lay there is up again, and nothing happens to anybody any more
-		if u.downed and u.alive:
+		if u.downed and u.alive and (u.is_player or not rally.ran()):          # (your team waits for Bruno)
 			u.get_up(1.0)
 		if u.is_player:
 			u.hp = maxf(u.hp, u.max_hp * 0.7)
@@ -881,16 +899,19 @@ func _after_film(_dt: float) -> void:
 	hint = "Bring Scorn. The animals have already taken the good seats."
 	aim = _spot("pickup")
 	aim_name = "Helicopter"
-	game.hud.banner("The line held.", "Get on the helicopter.")
+	if not rally.ran():
+		game.hud.banner("The line held.", "Get on the helicopter.")
 	var p := _spot("pickup")
 	_bird = carrier("heli", p + Vector3(120, 50, 140))
 	_bird.go([p + Vector3(120, 50, 140), p + Vector3(20, 14, 26), p + Vector3(0, 6.0, 0), p + Vector3(0, 0.9, 0)], 17.0)
-	_bird.arrived.connect(func() -> void:
-		offer_ride(_bird, p, "get on, with Scorn", "Helicopter", _away), CONNECT_ONE_SHOT)
+	_landed = false
+	_bird.arrived.connect(func() -> void: _landed = true, CONNECT_ONE_SHOT)
+	rally.wake()
 
 
 func _away() -> void:
 	_phase = 8
+	rally.clear()
 	title = ""
 	hint = ""
 	counter = ""
@@ -950,6 +971,8 @@ func film() -> bool:
 
 ## The camera belongs to the film while there is one.
 func camera(dt: float) -> bool:
+	if is_instance_valid(_scorn) and rally.ran() and _phase != 8:          # he's always right behind you, and then his head is in the picture
+		_scorn.visible = _film.is_empty()
 	if _film.is_empty():
 		return super.camera(dt)
 	_film_t += dt
@@ -985,7 +1008,7 @@ func _animals(dt: float) -> void:
 			if to.length() < 1.2:
 				f["i"] = int(f["i"]) + 1
 			else:
-				want = 6.0
+				want = float(f.get("fast", 6.0))
 				n.global_position += to.normalized() * float(f["v"]) * dt
 				var g: Dictionary = game.ground_under(n.global_position + Vector3(0, 1.0, 0))
 				if not g.is_empty():
@@ -996,13 +1019,115 @@ func _animals(dt: float) -> void:
 		Animals.animate(n, f["st"], dt)
 
 
+# ---- the last half minute (rally.gd), and what it needs on every computer
+func stays_down(u: Node) -> bool:
+	return rally.stays_down(u)
+
+
+func spared(u: Node) -> bool:
+	return rally.spares(u)
+
+
+func frozen() -> bool:
+	return rally.ran() and film()
+
+
+func skip_scene() -> void:
+	if film():
+		_film.clear()
+		game.cam.fov = Settings.fov
+
+
+func b_talks() -> bool:
+	return rally.stage == Rally.BOMB
+
+
+func _b_key() -> bool:
+	return rally.pressed_b(by())
+
+
+func _auto_press() -> void:
+	rally.auto_press()
+
+
+func _rally_off() -> void:
+	game.off_mount()
+
+
+func _rally_hit(p: Vector3) -> void:
+	if game.fx:
+		game.fx.explosion(p + Vector3(0.8, 0.3, 0.6), Vector3.UP, 1.9, "he", "concrete")
+	game.bank.play("boom/bang", p, 2.0, 0.95)
+	game.shake(p, 5.0)
+
+
+func _rally_pack(p: Vector3) -> void:
+	rally.put_pack(p)
+
+
+func _rally_kick(from: Vector3, to: Vector3) -> void:
+	rally.kick_pack(from, to)
+
+
+func _rally_throws(from: Vector3, to: Vector3, secs: float) -> void:
+	rally.throw_one(from, to, clampf(secs, 0.3, 4.0))
+
+
+func _rally_puff(p: Vector3) -> void:
+	if game.fx and game.near_camera(p, 90.0):
+		for i in 12:
+			game.fx._puff(p + Vector3(randf_range(-0.4, 0.4), randf_range(0.1, 1.1), randf_range(-0.4, 0.4)), Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)), Color(0.32, 0.52, 0.18, 0.75), 0.12, 0.5, randf_range(0.5, 1.1), 0.3, 2.5, 0.0, 3.0)
+
+
+func _rally_takes(i: int) -> void:
+	rally.in_his_hands(i)
+
+
+func _rally_crate(p: Vector3) -> void:
+	rally.put_crate(p)
+
+
+func _rally_quiet() -> void:
+	game.hud.no_banner()
+
+
+func _rally_gun(id: String) -> void:
+	rally.take_gun(id)
+
+
+## Whoever gave Flash the gun fights on with the pistol.
+func _rally_lend(uid: int) -> void:
+	if game.me == null or int(game.me.uid) != uid or game.auto or game.gun_at(1) < 0:
+		return
+	game.lent = true
+	game._want_slot = game.gun_at(1)
+	var s: Dictionary = game.me.guns[game.gun_at(1)]
+	s["spare"] = int(s["g"]["mag"]) * int(s["g"]["spare"])
+	game.hud.note("Flash has your gun. You have your pistol!")
+
+
+func _rally_back() -> void:
+	rally.give_back()
+	if game.lent:
+		game.lent = false
+		game._want_slot = game.gun_at(2)
+		refill(game.me)
+		game.hud.note("Flash gave your gun back. It's very clean.")
+
+
 func _animal_key() -> void:
+	if rally.pressed_f(by()):
+		return
 	var t: String = troop.order(troop.look(by()), by())
 	if t != "":
 		game.hud.note(t)
 
 
 func f_hint() -> String:
+	if rally.stage == Rally.FLASH:
+		return "F: give Flash your gun" if rally.near_flash(game.me) else ""
+	if rally.on():
+		return ""
 	if troop == null or not troop.friends or troop.wild_t > 0.0 or not _film.is_empty():
 		return ""
 	var w: Dictionary = troop.look()
@@ -1016,7 +1141,9 @@ func helper() -> Dictionary:
 	if not is_instance_valid(troop) or not troop.friends:
 		return {}
 	var d: Dictionary = troop.card()
-	d["more"] = _friends.map(func(f): return [f["node"], str(f["name"]).capitalize(), {"elephant": 3.2, "duchess": 2.9, "polar_bear": 2.0, "llama": 2.1}.get(f["kind"], 1.6)])
+	if rally.ran() and rally.stage != Rally.DONE:
+		d = rally.card(d)
+	d["more"] = _friends.filter(func(f): return f["node"] != d["node"]).map(func(f): return [f["node"], str(f["name"]).capitalize(), {"elephant": 3.2, "duchess": 2.9, "polar_bear": 2.0, "llama": 2.1}.get(f["kind"], 1.6)])
 	return d
 
 
@@ -1029,6 +1156,8 @@ var _ape_t := 0.0
 
 
 func _auto() -> Vector3:
+	if rally.on():
+		return rally.auto_goal()
 	_ape_t -= game.get_physics_process_delta_time()
 	if _ape_t <= 0.0 and troop.friends and troop.wild_t <= 0.0:
 		var best := {}

@@ -238,9 +238,10 @@ func _run() -> void:
 	t0 = g.clock
 	var low := 9999
 	var most := 0
-	while m._phase == 3 and g.clock - t0 < 80.0:
+	while m._phase == 3 and g.clock - t0 < 170.0:          # (at the end your team goes down and the animals take over: rally_check.gd. Here nobody presses anything, and it goes on all the same)
 		await secs(1.0)
-		low = mini(low, h.left())
+		if not m.rally.ran():
+			low = mini(low, h.left())
 		most = maxi(most, g.foes().size())
 		if int(g.clock - t0) % (6 if out == "" else 12) == 0:
 			g.me.hp = g.me.max_hp
@@ -268,6 +269,9 @@ func _run() -> void:
 	var up: Array = tanks.filter(func(k: int) -> bool: return h.trucks[k]["up"])
 	ok("the jets got every tank", tanks.size() >= 10 and up.is_empty(), "%d of %d" % [tanks.size() - up.size(), tanks.size()])
 	ok("the line held", m._phase == 6, str(m._phase))
+	t0 = g.clock
+	while m.rally.stage != m.rally.DONE and g.clock - t0 < 40.0:
+		await physics_frame
 	ok("and you're on your feet", g.me.active() and g.squad().filter(func(u): return u.downed).is_empty(), "hp %.0f" % g.me.hp)
 	await secs(2.0)
 	await snap("i_after")

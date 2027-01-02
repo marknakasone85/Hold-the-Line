@@ -17,6 +17,9 @@ var game: Node
 var on := false
 var play := false
 var given := 0
+var gift := 1                        # so many grenades in one delivery
+var every := EVERY
+var quiet := false                   # somebody else says what this is about (rally.gd); then one waits until your pockets are nearly empty
 var wait_till := -1.0                # nobody gives anything away before that (you're just seeing the first one from close by)
 var list: Array = []
 var _next := 1.5
@@ -73,7 +76,7 @@ func _process(dt: float) -> void:
 	if on and game.playing and list.filter(func(q): return q["state"] in ["coming", "offers"]).size() < MANY:
 		_next -= dt
 		if _next <= 0.0:
-			_next = EVERY * randf_range(0.8, 1.25)
+			_next = every * randf_range(0.8, 1.25)
 			_send()
 	elif play and game.playing and list.filter(func(q): return q["state"] != "home").size() < 2:
 		_next -= dt
@@ -116,7 +119,7 @@ func _send(carries := true) -> void:
 	q["pi"] = 0
 	q["path_t"] = -9.0
 	q["t"] = 0.0
-	if carries and not _said.has("tip"):
+	if carries and not quiet and not _said.has("tip"):
 		_said["tip"] = true
 		game.hud.tip("quokkas", "The quokkas you let out are bringing you grenades! Walk up to one and it's yours. G throws it.", 10.0)
 
@@ -222,7 +225,7 @@ func _one(q: Dictionary, dt: float) -> void:
 				q["t"] = 0.0
 				if game.mission.has_method("first_gift"):
 					game.mission.first_gift(list.find(q), me)
-				if not _said.has("hello") and game.mission.has_method("say"):
+				if not quiet and not _said.has("hello") and game.mission.has_method("say"):
 					_said["hello"] = true
 					game.mission.say("engineer", "It's holding out a grenade. Say thank you and take it.", "", n.global_position, 0.6)
 			else:
@@ -281,24 +284,25 @@ func _one(q: Dictionary, dt: float) -> void:
 func _give(q: Dictionary) -> void:
 	var me: Node = _whose(q)
 	if me != game.me:                              # a friend's pockets are on the friend's computer
-		game.wire.tell_to(me.peer, "got", ["grenade"])
-		game.note_for(me.uid, "+1 GRENADE from a quokka! " + LINES[given % LINES.size()])
+		for k in gift:
+			game.wire.tell_to(me.peer, "got", ["grenade"])
+		game.note_for(me.uid, "+%d GRENADE%s from a quokka! " % [gift, "" if gift == 1 else "S"] + LINES[given % LINES.size()])
 		given += 1
 		q["grenade"].visible = false
 		q["state"] = "happy"
 		q["t"] = 0.0
 		(q["st"] as Dictionary).merge({"offer": 0.0, "carry": false}, true)
 		return
-	if me.grenades >= int(me.kit.get("grenades", 0)) + POCKET:
+	if me.grenades >= (2 if quiet else int(me.kit.get("grenades", 0)) + POCKET):
 		if _full_t <= 0.0:
 			_full_t = 7.0
 			game.hud.note("Your pockets are full. Throw one (G), it waits!")
 		return
-	me.grenades += 1
+	me.grenades += gift
 	given += 1
 	q["grenade"].visible = false
 	game.bank.play_flat("reload/rifle_b", 0.0, 1.3)
-	game.hud.got("grenade", "+1 GRENADE from a quokka")
+	game.hud.got("grenade", "+%d GRENADE%s from a quokka" % [gift, "" if gift == 1 else "S"])
 	game.hud.note(LINES[(given - 1) % LINES.size()])
 	if given == 5 and game.mission.has_method("say"):
 		game.mission.say("heavy", "I want one. Not the grenade. The quokka.", "", me.global_position, 0.4)

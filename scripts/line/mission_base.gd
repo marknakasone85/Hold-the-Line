@@ -338,6 +338,11 @@ func no_shot(_who: Node, _at: Node) -> bool:
 	return false
 
 
+## One of your team who lies there and can't be helped up by any of you (rally.gd: the dog does it).
+func stays_down(_u: Node) -> bool:
+	return false
+
+
 ## Nothing may happen to that one now (everybody is watching what does).
 func spared(_u: Node) -> bool:
 	return false

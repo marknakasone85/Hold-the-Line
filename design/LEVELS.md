@@ -165,6 +165,24 @@ coming out, and then you can also kill them for a little bit before they get air
 - With friends every computer runs the same army (same seed); the host says who falls (`_army_down`).
 - Tests: `scripts/dev/army_check.gd` (real keys: fixed gun, rifle, knife, grenade, to the end; `--looks=` for pictures), `horde_look.gd` (every kind, every move).
 
+### The animals' half minute, just before the jets (2027-01-02, the owner's own scene)
+
+"So you're fighting that giant army with your team of humans. About 30 seconds before air support all the team members but you get hit and go down. You're getting overrun and need to find
+cover. Then you press B and the kangaroo kicks a demo charge into the crowd, they blow up, direct hit. Then there is GET TO FLASH!!!, you hit F on Flash and he takes your gun in position 2,
+you pull out your pistol, shoot some more people, then the quokkas bring your grenades, you throw a lot of grenades, like 3 refills, to take out much more. Flash is shooting many the whole
+time, with some cut scenes to him with the gun and the kangaroo kicking the bomb in and it going off. The whole time gorillas are also taking grenades from quokkas and raining them down. Air
+support comes in and then we pick up with the new scenes. After air support comes in that dog gets your human team up and they get back to the chopper." And: "the gorillas need to be going
+crazy, beating their chests while some throw grenades, and worth a short cut scene to them doing both."
+- **`rally.gd`** does all of it (begins 18 s before the end of the fight, about 45 s with its pictures): HIT, BOMB, FLASH, THROW, OVER (the old OVERRUN and the jets), WAKE (Bruno), DONE. The host decides, `stage`
+  is shared, everything else goes through `mission_fortress._rally_*` (a friend with an older version doesn't see it, nothing else happens to him).
+- **Nobody can get stuck in it**: who doesn't press B or F sees it happen by itself after a while (13 s, 18 s; Flash turns up beside you after 11 s), and you can't go down yourself (`spares`): at 42% of your
+  health nothing more happens to you. Your team can't be helped up by hand (`stays_down`), only by Bruno.
+- **Your gun is really gone** (`game.lent`): key 2 says "Flash has it!", its little picture is dark, your pistol is full. It comes back clean when the jets have been.
+- **Flash stands on a crate at the very edge of a road.** Two metres further in he couldn't see anybody: he stood there smiling and didn't shoot (72 instead of 10 in the same time now).
+- **The gorillas** take turns: chest, throw, ground, chest, throw (`_ape_does`); Tumbo and Knuckles stand beside you. A quokka beside each of four of them holds up the next grenade.
+- `quokkas.gd`: `gift` (grenades in one delivery), `every`, `quiet`. `calls.drop()`: what waits on the radio is old news. Flash's new pose: `st.gun` (`models_animal_flash.gd`).
+- Tests: `scripts/dev/rally_check.gd` (the real keys; `--idle`: nobody presses anything; `--looks=`, `--family`), `army_check.gd`, `wire_check.sh army ending late13`.
+
 ### The tanks, and the flight home (2027-01-01)
 
 The owner, after playing it: "the ending and play is much better. Keep it so that you can still fight through them. The only thing to add is that infantry

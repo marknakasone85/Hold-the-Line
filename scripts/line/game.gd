@@ -68,6 +68,7 @@ var _scale := 1.0
 var _scale_down := 0.0
 var _slow_t := 0.0
 var _want_slot := 0
+var lent := false                    # your main gun is in somebody else's hands (rally.gd: Flash has it)
 var _carried := ""
 var _grenade_t := -1.0             # you pressed G while your hands were busy: until when it still counts
 const PISTOLS := ["pistol", "p45", "p57", "wheel"]
@@ -755,7 +756,7 @@ func free_cover(k: Dictionary) -> void:
 func who_to_help(u: Node) -> Node:
 	var best: Node = null
 	for o in fighters:
-		if o.team != 1 or not o.downed or not o.alive or o == u:
+		if o.team != 1 or not o.downed or not o.alive or o == u or mission.stays_down(o):
 			continue
 		var helper: Node = null
 		var hk := 1e9
@@ -1042,7 +1043,7 @@ func shake(p: Vector3, r: float) -> void:
 ## Which of your guns is on key 1 (pistol), 2 (the main one) or 3 (rocket launcher, 40 mm, submachine gun...)? -1: none.
 func gun_at(key: int) -> int:
 	if key == 2:
-		return 0
+		return 0 if not lent else -1
 	for i in range(1, me.guns.size()):
 		if (str(me.guns[i]["id"]) in PISTOLS) == (key == 1):
 			return i
@@ -1141,7 +1142,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("weapon1") and gun_at(1) >= 0:          # 1 pistol, 2 your main gun, 3 your special one
 		_want_slot = gun_at(1)
 	elif e.is_action_pressed("weapon2"):
-		_want_slot = gun_at(2)
+		if lent:
+			hud.note("Flash has it! Key 1: your pistol.")
+		else:
+			_want_slot = gun_at(2)
 	elif e.is_action_pressed("weapon3") and gun_at(3) >= 0 and not orders.on:
 		_want_slot = gun_at(3)
 	elif e.is_action_pressed("night") and night.have:
@@ -1409,7 +1413,7 @@ func _use(dt: float, held: bool) -> void:
 	var best := {}
 	var bd := 1e9
 	for o in fighters:
-		if o.team == 1 and o != me and o.downed and o.alive:
+		if o.team == 1 and o != me and o.downed and o.alive and not mission.stays_down(o):
 			var d: float = o.global_position.distance_to(me.global_position)
 			if d < 2.2 and d < bd:
 				bd = d
