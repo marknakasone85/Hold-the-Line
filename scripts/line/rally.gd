@@ -772,10 +772,16 @@ func _shoot(dt: float) -> void:                # the host: two or three a second
 		flash_got += 1
 
 
+## Somebody on his own road: he doesn't turn his back on it. (Worked out from where he stands, so that a friend's computer finds the same road.)
 func _someone(eye: Vector3) -> Vector3:
-	for i in 4:
+	var best := 0
+	for k in m._horde.ways.size():
+		if (_top(k)[0] as Vector3).distance_squared_to(eye) < (_top(best)[0] as Vector3).distance_squared_to(eye):
+			best = k
+	var out := -(_top(best)[1] as Vector3)
+	for i in 8:
 		var p: Vector3 = m._horde.someone_for(eye, 62.0)
-		if p != Vector3.INF:
+		if p != Vector3.INF and ((p - eye) * Vector3(1, 0, 1)).normalized().dot(out) > 0.72:
 			return p
 	return Vector3.INF
 

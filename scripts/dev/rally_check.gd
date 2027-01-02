@@ -186,7 +186,10 @@ func _run() -> void:
 	var got: int = r.quokkas.given
 	var n := 0
 	var t0: float = g.clock
+	var turned := 0.0
+	var fl: Node3D = r._friend("flash")["node"]
 	while r.stage == r.THROW and g.clock - t0 < 50.0:
+		turned = maxf(turned, rad_to_deg((-fl.global_basis.z).angle_to(r._front())))
 		if not idle and g.me.grenades > 0 and not m.film():
 			face(r._crowd(r._k, 2.0) + Vector3(0, 4.5, 0))
 			await key(KEY_G)
@@ -199,6 +202,7 @@ func _run() -> void:
 		ok("three refills", r.quokkas.given - got >= 3, "%d" % (r.quokkas.given - got))
 		ok("and all of them thrown", r.thrown >= 12, "%d" % r.thrown)
 	ok("Flash stops a lot of them", r.flash_got > 12, str(r.flash_got))
+	ok("and keeps his eyes on his road", turned < 65.0, "at most %.0f degrees off" % turned)
 	ok("the gorillas throw, too", m.troop.apes.filter(func(a): return int(a["st"]["throw"]) > 2).size() >= 4, str(m.troop.apes.map(func(a): return a["st"]["throw"])))
 	ok("you're still on your feet", g.me.active(), "hp %.0f" % g.me.hp)
 	# ---- 5: the jets, and the dog
