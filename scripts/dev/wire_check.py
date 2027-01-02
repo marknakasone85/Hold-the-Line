@@ -38,7 +38,7 @@ TESTS = {
     "wholeflags": ["capture the flag, to the end", 1800, HOST + " --people=2 --line-level=2 --line-mode=flags", [JOIN], [0]],
     "wholeforce": ["a quick battle, to the end", 1800, HOST + " --people=2 --line-level=5 --line-mode=force --army=all", [JOIN], [0]],
     "force": ["a quick battle together", 200, HOST + " --people=2 --line-level=2 --line-mode=force --army=storm", [JOIN], [0]],
-    "ending": ["the end of the story, with everybody in the last scene", 420, HOST + " --people=2 --line-level=13 --line-step=6 --farewell --difficulty=easy", [JOIN + " --farewell"], [0]],
+    "ending": ["the end of the story, with everybody in the last scene", 520, HOST + " --people=2 --line-level=13 --line-step=6 --farewell --difficulty=easy", [JOIN + " --farewell"], [0]],
     "next": ["the last step, and NEXT LEVEL, together", 190, HOST + " --people=2 --line-step=7 --wire-next=4", [JOIN], [0]],
     "full": ["a whole mission, two of you, and on to the next level", 1500, HOST + " --people=2 --wire-next=5", ["--wifi-find --line-auto"], [0]],
 }
@@ -55,7 +55,7 @@ for n in range(1, 14):
 TESTS["string"] = ["the rat's green string through the minefield", 45, HOST + " --people=2 --line-level=4 --line-step=1", [JOIN], [0]]
 TESTS["sloth"] = ["Flash shows you what he does, and both of you see it", 60, HOST + " --people=2 --line-level=7 --line-step=2 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["driver"] = ["the last bulldozer, and the driver behind you", 420, HOST + " --people=2 --line-level=7 --line-step=5 --farewell", [JOIN + " --farewell"], [0]]
-TESTS["army"] = ["the hundreds at the end: both see the same ones fall, and the friend's fixed gun counts", 340, HOST + " --people=2 --line-level=13 --line-step=6 --difficulty=easy", [JOIN + " --wire-gun"], [0]]
+TESTS["army"] = ["the hundreds at the end: both see the same ones fall, and the friend's fixed gun counts", 380, HOST + " --people=2 --line-level=13 --line-step=6 --difficulty=easy", [JOIN + " --wire-gun"], [0]]
 TESTS["toys"] = ["the boxes that say TOYS, and what the quokkas bring", 300, HOST + " --people=2 --line-level=9 --line-step=3 --farewell", [JOIN + " --farewell"], [0]]
 TESTS["rescue"] = ["the keys, and Flash's family", 330, HOST + " --people=2 --line-level=7 --line-step=7 --farewell", [JOIN + " --farewell"], [0]]
 # the animals (helper.gd): both are told what it's for, whoever sends it sees it at work, both hear what it has done

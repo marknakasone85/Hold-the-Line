@@ -1,6 +1,6 @@
 extends SceneTree
 ## Level 13, the very end: on the helicopter, off the island, and what's left of the fortress. Pictures, and does it run to its end?
-##   -s res://scripts/dev/home_show.gd -- --line-hands --profile=test_home --line-level=13 --line-step=6 [--looks=<folder>] [--every=1.0] [--skip: Space after 9 s]
+##   -s res://scripts/dev/home_show.gd -- --line-hands --profile=test_home --line-level=13 --line-step=6 [--looks=<folder>] [--every=1.0] [--skip: Space after 9 s] [--cut=6: begin with that picture, --until=9: and end before that one]
 ## (a window that never takes anybody's keys)
 var g: Node
 var m: Node
@@ -80,7 +80,19 @@ func _run() -> void:
 	var skip: bool = st.has_arg("skip")
 	var pressed := false
 	var over := func() -> bool: return m.done and m.farewell == null          # (the scene itself says "done" so that the game's display is off)
-	while not over.call() and g.clock - t0 < 90.0:
+	var first := int(st.arg("cut", "0"))
+	var last := int(st.arg("until", "99"))
+	if first > 0:                     # only these pictures: everything before them has already happened
+		var f: Node = m.farewell
+		f._ran = f.RUNS.size()
+		f._clock = 0.0
+		for i in first:
+			f._clock += float(f.SHOTS[i])
+		if f._clock > 30.0:
+			g.level.ruin_the_rest()
+		f._cut = first - 1
+		f._next()
+	while not over.call() and g.clock - t0 < 150.0 and (not is_instance_valid(m.farewell) or m.farewell._cut < last):
 		var to: float = t0 + n * every
 		while g.clock < to and not over.call():
 			await physics_frame
@@ -98,11 +110,15 @@ func _run() -> void:
 			print("HOME %02d %d fps, bombs %s, smoke %s" % [n, Engine.get_frames_per_second(), g.fx.stats(), m.farewell._smoke.stats()])
 		n += 1
 	var secs: float = g.clock - t0
+	if first > 0 or last < 99:
+		print("HOME CHECK pictures %d to %d, %d wrong" % [first, last, bad])
+		st.quit_game()
+		return
 	if skip:
 		ok("Space ends it, and the level too", over.call() and secs < 12.0, "after %.1f s" % secs)
 		ok("and the game's own effects are back to one", g.level.ruin_fx == null)
 	else:
-		ok("and the level ends", over.call() and secs > 40.0 and secs < 60.0, "after %.1f s" % secs)
+		ok("and the level ends", over.call() and secs > 90.0 and secs < 125.0, "after %.1f s" % secs)
 		ok("every building is down", ruin == g.level._houses.size(), "%d of %d" % [ruin, g.level._houses.size()])
 	if _ms.size() > 10:
 		var q := _ms.duplicate()

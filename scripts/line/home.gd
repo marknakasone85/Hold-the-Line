@@ -2,32 +2,61 @@ extends "res://scripts/line/farewell.gd"
 ## The flight home, the very last scene of the story (the owner, 2027-01-01: the air support "also bombs the whole compound, on the helicopter the
 ## team" has its fun "with Scorn, saying something like: look, we fixed your base now, looks much better, how do you like that"). Everybody is off
 ## the island. The helicopter goes round it once more, Scorn sits on the bench between the gunner and the engineer, and behind them, through
-## the open door, his fortress comes down. About 48 s; Space skips it.
+## the open door, his fortress comes down. And then (the owner, 2027-01-02, after playing that): "Magnus Scorn says, oh no, my rare cards, Flash slaps
+## him and calls him a child, then the volcano erupts anyways and takes everything out. The team calls him stupid for building a base in such an absurd
+## location, the team jokes about wasting the air strike when the whole thing was going to blow anyways." (volcano.gd) About 105 s; Space skips it.
 ##   play(game, "", "")   -> signal finished          camera(dt) -> true while it runs (as the goodbyes, farewell.gd)
 ## The people sit in a cabin of their own, built here: its bench runs along x, they look towards -z (the camera), the open door is behind them (+z).
 
 const Strike := preload("res://scripts/line/airstrike.gd")
 const Models := preload("res://scripts/battle/models.gd")
 const Effects := preload("res://scripts/battle/effects.gd")
-const SHOTS := [4.6, 6.6, 7.6, 6.2, 7.6, 9.8, 7.0]
+const Volcano := preload("res://scripts/line/volcano.gd")
+const Sloth := preload("res://scripts/line/sloth.gd")
+enum {OFF_PAD, COMFY, JETS, TURNS, KEEP, BETTER, CARDS, SLAP, CHILD, BOOM, ERUPTS, LAVA, JOKES, AWAY}
+const SHOTS := [4.6, 6.6, 7.6, 6.2, 7.6, 9.8, 6.3, 6.3, 5.6, 4.6, 8.8, 7.2, 18.8, 8.8]
 ## [picture, second, who, what]
-const LINES := [[0, 0.3, "hq", "The island is empty. Everybody's on the boats, animals first."], [0, 3.0, "The harbour", "Then look out of the window. This one's on us."],
-	[1, 0.4, "heavy", "Comfy, Magnus? You'll want to see this."], [1, 3.9, "Scorn", "See what?"],
-	[3, 0.2, "Scorn", "My fortress! My beautiful FORTRESS!"], [3, 3.2, "heavy", "Look! We fixed your base for you!"],
-	[5, 0.3, "engineer", "Looks much better now. Open plan. Lots of fresh air."], [5, 3.9, "medic", "How do you like it, Mr. Scorn?"], [5, 6.0, "Scorn", "I hate you. I hate ALL of you."], [5, 8.1, "sniper", "He loves it."],
-	[6, 0.5, "hq", "Home Plate to all call signs. Thank you. Go home."], [6, 3.9, "heavy", "You're welcome, Magnus."]]
+const LINES := [[OFF_PAD, 0.3, "hq", "The island is empty. Everybody's on the boats, animals first."], [OFF_PAD, 3.0, "The harbour", "Then look out of the window. This one's on us."],
+	[COMFY, 0.4, "heavy", "Comfy, Magnus? You'll want to see this."], [COMFY, 3.9, "Scorn", "See what?"],
+	[TURNS, 0.2, "Scorn", "My fortress! My beautiful FORTRESS!"], [TURNS, 3.2, "heavy", "Look! We fixed your base for you!"],
+	[BETTER, 0.3, "engineer", "Looks much better now. Open plan. Lots of fresh air."], [BETTER, 3.9, "medic", "How do you like it, Mr. Scorn?"], [BETTER, 6.0, "Scorn", "I hate you. I hate ALL of you."], [BETTER, 8.1, "sniper", "He loves it."],
+	[CARDS, 0.4, "Scorn", "Wait. Oh no. Oh NO! My CARDS!"], [CARDS, 3.3, "Scorn", "My rare monster cards were in there!"],
+	[SLAP, 0.2, "engineer", "Your... trading cards?"], [SLAP, 2.0, "Scorn", "The shiny dragon! There are only THREE in the whole..."], [CHILD, 0.5, "Flash", "You... are... a... child."], [CHILD, 3.9, "heavy", "Flash can TALK?!"],
+	[BOOM, 2.0, "medic", "What was THAT?!"],
+	[ERUPTS, 0.8, "Scorn", "Oh, that? That's just the volcano."], [ERUPTS, 4.0, "sniper", "JUST the volcano?! It's taking the whole island!"],
+	[LAVA, 0.5, "engineer", "The lava's getting everything. Every last bit of it."], [LAVA, 4.2, "medic", "Good thing nobody's home."],
+	[JOKES, 0.3, "heavy", "You built your base on a VOLCANO?!"], [JOKES, 3.1, "Scorn", "The heating was free!"], [JOKES, 5.2, "sniper", "Magnus, that is the most STUPID place for a base I have ever seen."],
+	[JOKES, 10.0, "engineer", "So we wasted a whole air strike. It was all going to blow up anyway!"], [JOKES, 15.1, "medic", "Nobody should have been living there in the first place."],
+	[AWAY, 0.5, "hq", "Home Plate to all call signs. The island is gone. Thank you. Go home."], [AWAY, 5.9, "heavy", "You're welcome, Magnus."]]
 ## The FAMILY version says it like this.
-const SOFTER := {"I hate you. I hate ALL of you.": "You are all TERRIBLE decorators!"}
+const SOFTER := {"I hate you. I hate ALL of you.": "You are all TERRIBLE decorators!", "Magnus, that is the most STUPID place for a base I have ever seen.": "Magnus, that is the SILLIEST place for a base I have ever seen."}
+## Where the eruption is when a picture begins (as in any film, the pictures overlap a little).
+const SINCE := {ERUPTS: 1.0, LAVA: 4.6, JOKES: 15.0, AWAY: 30.0}
+const SWINGS := 2.6                      # Flash lifts his arm
+const HITS := SWINGS + 1.82              # and there it lands
+const GOES := 0.5                        # the volcano, in its picture
 ## The jets: [second they start, from, to (metres on the plan: east, north), bombs]. The first bomb lands 3.4 s later.
 const RUNS := [[8.9, 84, 44, 236, 44, 12], [10.5, 236, 66, 90, 64, 12], [12.3, 84, 84, 236, 86, 12], [16.0, 236, 104, 90, 104, 11], [18.4, 90, 112, 236, 108, 11], [21.6, 102, 131, 214, 136, 10], [23.2, 182, 184, 128, 184, 4], [29.4, 100, 70, 230, 110, 9], [32.6, 220, 190, 110, 150, 9]]
 ## What they do in every picture: who -> pose, and the seconds to get there.
 const DOES := {
-	1: {"heavy": "bench_round_l", "scorn": "bench_tied", "engineer": "bench", "sniper": "bench"},
-	3: {"heavy": "bench_thumb", "scorn": "bench_back", "engineer": "bench_laugh", "sniper": "bench"},
-	5: {"heavy": "bench_laugh", "scorn": "bench_sunk", "engineer": "bench_round_r", "sniper": "bench"}}
+	COMFY: {"heavy": "bench_round_l", "scorn": "bench_tied", "engineer": "bench", "sniper": "bench"},
+	TURNS: {"heavy": "bench_thumb", "scorn": "bench_back", "engineer": "bench_laugh", "sniper": "bench"},
+	BETTER: {"heavy": "bench_laugh", "scorn": "bench_sunk", "engineer": "bench_round_r", "sniper": "bench"},
+	CARDS: {"heavy": "bench", "scorn": "bench_sunk", "engineer": "bench_laugh", "sniper": "bench"},
+	SLAP: {"heavy": "bench", "scorn": "bench_tied", "engineer": "bench", "sniper": "bench"},
+	CHILD: {"heavy": "bench", "scorn": "bench_dizzy", "engineer": "bench", "sniper": "bench"},
+	BOOM: {"heavy": "bench_laugh", "scorn": "bench_tied", "engineer": "bench_laugh", "sniper": "bench_laugh"},
+	JOKES: {"heavy": "bench_thumb", "scorn": "bench_tied", "engineer": "bench", "sniper": "bench"}}
+## And what they do later in it: [picture, second, who, pose, seconds to get there].
+const THEN := [[COMFY, 4.6, "scorn", "bench_back", 0.7], [TURNS, 4.4, "scorn", "bench_sunk", 1.1], [TURNS, 4.4, "heavy", "bench_round_l", 0.6], [BETTER, 5.9, "scorn", "bench_tied", 0.4], [BETTER, 5.9, "engineer", "bench_laugh", 0.5],
+	[CARDS, 0.35, "scorn", "bench_tied", 0.25], [CARDS, 1.6, "engineer", "bench_round_r", 0.5], [CARDS, 2.4, "scorn", "bench_back", 0.5], [CARDS, 4.9, "scorn", "bench_sunk", 0.9],
+	[SLAP, HITS, "scorn", "bench_slapped", 0.09], [SLAP, HITS + 1.3, "scorn", "bench_dizzy", 0.8], [SLAP, HITS + 0.5, "heavy", "bench_laugh", 0.4], [SLAP, HITS + 0.7, "engineer", "bench_laugh", 0.4], [SLAP, HITS + 0.9, "sniper", "bench_laugh", 0.5],
+	[BOOM, GOES + 0.45, "engineer", "bench_look_r", 0.45], [BOOM, GOES + 0.55, "heavy", "bench_look_l", 0.5], [BOOM, GOES + 0.7, "scorn", "bench_back", 0.6], [BOOM, GOES + 0.8, "sniper", "bench_look_l", 0.5],
+	[JOKES, 1.0, "heavy", "bench_round_l", 0.5], [JOKES, 5.4, "scorn", "bench_sunk", 1.0], [JOKES, 9.0, "heavy", "bench_laugh", 0.5], [JOKES, 9.9, "engineer", "bench_thumb", 0.5], [JOKES, 13.4, "engineer", "bench_laugh", 0.5], [JOKES, 13.8, "sniper", "bench_laugh", 0.5]]
 const SEATS := {"heavy": 0.58, "scorn": 0.0, "engineer": -0.58, "sniper": 1.24}          # along the bench (the camera sees +x on its left)
 const DOOR := 0.78                       # where the open door is
 const WIDE := 2.1                        # half the cabin
+const BOX := -0.30                       # the box Flash sits on
 
 var _clock := 0.0                        # since it began
 var _cabin: Node3D
@@ -47,6 +76,11 @@ var _was_done := false
 var _bang_t := 30.0
 var _smoke: Node3D
 var _all_down := false
+var _volcano: Node3D
+var _sloth: Node3D                       # Flash came along. He sits on the box, until somebody needs a slap
+var _sloth_st := {"speed": 0.0, "slap": 0, "sit": true}
+var _stars: Node3D
+var _did := {}
 
 
 func play(g: Node, _what: String, _nm: String) -> void:
@@ -69,6 +103,10 @@ func play(g: Node, _what: String, _nm: String) -> void:
 		_smoke.biome = g.fx.biome
 		_smoke.wind = g.fx.wind
 		g.level.ruin_fx = _smoke
+	_volcano = Volcano.new()
+	add_child(_volcano)
+	_volcano.setup(g)
+	g.bank._sets.merge((load("res://scripts/line/sloth_sounds.gd") as GDScript).all(), true)
 	_build()
 	_on = true
 	_next()
@@ -124,6 +162,18 @@ func _build() -> void:
 	_boss.position = Vector3(SEATS["scorn"], 0, 0.20)
 	_layers(_boss)
 	Soldiers.animate(_boss, _boss_st, 0.1)
+	_sloth = Animals.build("flash", 0)
+	_cabin.add_child(_sloth)
+	_layers(_sloth)
+	_stars = Node3D.new()
+	_cabin.add_child(_stars)
+	_stars.visible = false
+	for i in 5:
+		var s := MeshInstance3D.new()
+		s.mesh = Sloth._star()
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stars.add_child(s)
+		s.position = Vector3(cos(TAU * i / 5.0), 0, sin(TAU * i / 5.0)) * 0.27
 	_bird_node = Models.build_vehicle("scout_heli", 1, "desert")
 	add_child(_bird_node)
 	_fill = OmniLight3D.new()
@@ -206,7 +256,14 @@ func _walls() -> void:
 	for x: float in [-1.7, -0.6, 0.6, 1.5]:        # straps from the roof
 		_bx(Vector3(x, 2.07, -0.28), Vector3(0.03, 0.30, 0.008), pad)
 		_bx(Vector3(x, 1.91, -0.28), Vector3(0.11, 0.025, 0.02), dark)
-	_bx(Vector3(1.66, 0.19, -0.75), Vector3(0.62, 0.36, 0.42), _mat(Color(0.20, 0.25, 0.15), 0.1, 0.8), Vector3(0, 0.2, 0))          # a box somebody forgot
+	_bx(Vector3(0, 1.15, -2.52), Vector3(WIDE * 2.0, 2.5, 0.10), skin)              # the front end, behind the camera: only Flash's own picture shows it
+	for x: float in [-1.5, -0.75, 0.0, 0.75, 1.5]:
+		_bx(Vector3(x, 1.15, -2.45), Vector3(0.06, 2.4, 0.05), dark)
+	_bx(Vector3(-0.40, 1.30, -2.42), Vector3(0.44, 0.34, 0.12), _mat(Color(0.72, 0.70, 0.64), 0.0, 0.8))          # first aid
+	for q in [Vector3(0.20, 0.06, 0.01), Vector3(0.06, 0.20, 0.01)]:
+		_bx(Vector3(-0.40, 1.30, -2.355), q, _mat(Color(0.10, 0.42, 0.18), 0.0, 0.8))
+	_bx(Vector3(0.45, 1.05, -2.42), Vector3(0.55, 0.80, 0.10), pad)
+	_bx(Vector3(0.93, 0.19, BOX), Vector3(0.32, 0.36, 0.36), _mat(Color(0.20, 0.25, 0.15), 0.1, 0.8))          # a box somebody forgot
 
 
 # ================================================================= the pictures
@@ -221,12 +278,30 @@ func _next() -> void:
 	var inside: bool = DOES.has(_cut)
 	_cabin.visible = inside
 	_fill.visible = inside
-	_bird_node.visible = _cut in [0, 6]
+	_bird_node.visible = _cut in [OFF_PAD, ERUPTS, AWAY]
 	if inside:
 		for k: String in DOES[_cut]:
 			var st: Dictionary = _boss_st if k == "scorn" else _crew[k]["st"]
 			st["pose"] = DOES[_cut][k]
 			st["pose_secs"] = 0.0
+	# nobody ever sees Flash move: he's simply somewhere else in the next picture
+	var down := _cut in [SLAP, CHILD, BOOM]
+	_sloth_st = {"speed": 0.0, "slap": _sloth_st["slap"], "sit": not down, "wave": _cut in [COMFY, BETTER, JOKES]}
+	_sloth.position = Vector3(0.04, 0.0, -1.04) if down else Vector3(0.93, 0.37, BOX)
+	_sloth.rotation.y = PI if down else 0.12
+	for i in 30 if inside and not _cut in [CHILD, BOOM] else 0:          # (he sits there already when we look)
+		Animals.animate(_sloth, _sloth_st, 0.05)
+	if _cut == BOOM and _smoke:                  # after half a minute of burning you'd see nothing but smoke in the door, and the mountain is what this is about
+		_smoke.visible = false
+	_stars.visible = false
+	if _cut == ERUPTS and game.level.get("far_"):          # the boats have got well away
+		for b: Array in game.level.far_._boats:
+			var h: Transform3D = b[1]
+			b[1] = Transform3D(h.basis, h.origin + ((h.origin - _mid) * Vector3(1, 0, 1)).normalized() * 190.0)
+	if SINCE.has(_cut):
+		if _volcano.t < 0.0:
+			_volcano.erupt()
+		_volcano.t = float(SINCE[_cut])
 	if _snd:
 		_snd.volume_db = -13.0 if inside else -22.0
 
@@ -237,7 +312,8 @@ func _flight(t: float) -> Vector3:
 		var k := t / float(SHOTS[0])
 		return _plan(168.0 + 26.0 * k * k, 196.0 - 60.0 * k * k, 53.0 + 16.0 * k)
 	var k := clampf((t - float(SHOTS[0])) / 36.0, 0.0, 1.0)
-	return _plan(lerpf(118.0, 206.0, k), -52.0 - 10.0 * sin(k * PI), 24.0 + 2.0 * sin(t * 0.5))
+	var on := maxf(0.0, t - float(SHOTS[0]) - 36.0)          # and slowly back again: from there the mountain is right behind the fortress
+	return _plan(lerpf(118.0, 206.0, k) - 0.35 * on, -52.0 - 10.0 * sin(k * PI) - 0.25 * on, 24.0 + 2.0 * sin(t * 0.5))
 
 
 func camera(dt: float) -> bool:
@@ -256,27 +332,55 @@ func camera(dt: float) -> bool:
 	var fov := 44.0
 	var up := Vector3.UP
 	match _cut:
-		0:                                     # off the landing pad
+		OFF_PAD:
 			pos = _plan(150, 206, 50.0)
 			to = _bird_node.global_position
 			fov = lerpf(52.0, 40.0, k)
-		2:                                     # from the sea: all of it, and they come
+		JETS:                                  # from the sea: all of it, and they come
 			pos = _plan(lerpf(146, 152, k), -74, 19.0)
 			to = _plan(163, 120, 38.0)
 			fov = lerpf(56.0, 50.0, k)
-		4:                                     # the Keep
+		KEEP:
 			pos = _plan(lerpf(206, 200, k), 66, 66.0)
 			to = _plan(160, 176, 40.0)
 			fov = lerpf(44.0, 39.0, k)
-		6:                                     # what's left of it, and off into the sun
-			pos = _plan(lerpf(60, 52, k), -120, 30.0)
-			to = _plan(lerpf(168, 206, k), lerpf(90, 60, k), 40.0)
-			fov = 54.0
+		ERUPTS:                                # the whole mountain, and how small we are
+			var back_ := smoothstep(0.10, 0.50, k)             # first the crater, then all of it
+			pos = _plan(lerpf(190, 182, k), -128, 21.0)
+			to = _plan(lerpf(66.0, 112.0, back_), lerpf(640.0, 330.0, back_), lerpf(262.0, 142.0, back_))
+			fov = lerpf(25.0, 57.0, back_)
+		LAVA:                                  # down over what the jets had left
+			pos = _plan(lerpf(219, 211, k), lerpf(84, 78, k), lerpf(64.0, 71.0, k))
+			to = _plan(154, 190, 38.0)
+			fov = lerpf(50.0, 46.0, k)
+		AWAY:                                  # what's left of it: nothing. And off into the sun
+			pos = _plan(lerpf(60, 52, k), -150, 30.0)
+			to = _plan(lerpf(150, 196, k), lerpf(170, 90, k), lerpf(84.0, 62.0, k))
+			fov = 60.0
+		SLAP:                                  # from the side: his arm comes from over there
+			var a := Vector3(1.02, 1.30, -1.86).lerp(Vector3(0.94, 1.26, -1.74), k)
+			pos = _cabin.to_global(a + Vector3(0.006 * sin(_clock * 31.0), 0.008 * sin(_clock * 27.0), 0))
+			to = _cabin.to_global(Vector3(-0.14, 1.02, -0.18))
+			up = _cabin.global_basis.y
+			fov = 60.0
+			_fill.global_position = _cabin.to_global(Vector3(0.7, 1.9, -1.5))
+		CHILD:                                 # over Scorn's shoulder
+			pos = _cabin.to_global(Vector3(0.36, 1.30, 0.40).lerp(Vector3(0.35, 1.24, 0.30), k) + Vector3(0.005 * sin(_clock * 31.0), 0.006 * sin(_clock * 27.0), 0))
+			to = _cabin.to_global(Vector3(0.02, 0.73, -1.04))
+			up = _cabin.global_basis.y
+			fov = lerpf(46.0, 36.0, k)
+			_fill.global_position = _cabin.to_global(Vector3(0.5, 1.5, 0.1))
+		BOOM:                                  # low down: over their heads you see the mountain
+			pos = _cabin.to_global(Vector3(lerpf(0.16, 0.22, k), 0.98, -2.10) + Vector3(0.006 * sin(_clock * 31.0), 0.008 * sin(_clock * 27.0), 0))
+			to = _cabin.to_global(Vector3(0.02, 1.50, 0.4))
+			up = _cabin.global_basis.y
+			fov = 58.0
+			_fill.global_position = _cabin.to_global(Vector3(0.6, 1.6, -1.6))
 		_:                                     # in the cabin
-			var x: float = {1: lerpf(0.42, 0.24, k), 3: lerpf(-0.10, 0.10, k), 5: lerpf(0.52, 0.10, k)}[_cut]
-			var c := Vector3(x, 1.40, {1: -2.05, 3: -1.78, 5: -1.95}[_cut] + 0.12 * k)
+			var x: float = {COMFY: lerpf(0.42, 0.24, k), TURNS: lerpf(-0.10, 0.10, k), BETTER: lerpf(0.52, 0.10, k), CARDS: lerpf(0.10, 0.02, k), JOKES: lerpf(0.34, 0.06, k)}[_cut]
+			var c := Vector3(x, 1.40, {COMFY: -2.05, TURNS: -1.78, BETTER: -1.95, CARDS: -1.62, JOKES: -2.0}[_cut] + 0.12 * k)
 			pos = _cabin.to_global(c + Vector3(0.006 * sin(_clock * 31.0), 0.008 * sin(_clock * 27.0), 0))
-			to = _cabin.to_global(Vector3({1: 0.16, 3: 0.06, 5: 0.06}[_cut], 1.27, 0.4))
+			to = _cabin.to_global(Vector3({COMFY: 0.16}.get(_cut, 0.06), 1.27, 0.4))
 			up = _cabin.global_basis.y
 			fov = 56.0
 			_fill.global_position = _cabin.to_global(Vector3(x + 0.5, 1.7, -1.6))
@@ -296,7 +400,7 @@ func _talk() -> void:
 			continue
 		_told[i] = true
 		var who: String = str(l[2])
-		who = "Home Plate" if who == "hq" else who if who in ["Scorn", "The harbour"] else _sign(who)
+		who = "Home Plate" if who == "hq" else who if who in ["Scorn", "The harbour", "Flash"] else _sign(who)
 		_who.text = who
 		var what: String = str(SOFTER.get(l[3], l[3])) if not Settings.blood else str(l[3])
 		_words.text = what
@@ -306,9 +410,9 @@ func _talk() -> void:
 func _live(dt: float) -> void:
 	# ---- where the helicopter is
 	var p := _flight(_clock)
-	if _cut == 6:                                # off it goes
+	if _cut == AWAY:                             # off it goes
 		p = _plan(82.0 + _t * 13.0, -92.0 - _t * 1.5, 33.0 + _t * 1.3)
-	var ahead := (_flight(_clock + 0.2) if _cut != 6 else p + _plan(13, -1.5, 1.3) - _plan(0, 0, 0)) - p
+	var ahead := (_flight(_clock + 0.2) if _cut != AWAY else p + _plan(13, -1.5, 1.3) - _plan(0, 0, 0)) - p
 	_bird_node.global_position = p
 	if ahead.length() > 0.01:
 		_bird_node.rotation = Vector3(-0.12, atan2(-ahead.x, -ahead.z), 0.05 * sin(_clock * 0.9))
@@ -317,31 +421,32 @@ func _live(dt: float) -> void:
 	var back := (_mid - p) * Vector3(1, 0, 1)
 	back = back.normalized()
 	var side := Vector3.UP.cross(back)
-	_cabin.global_transform = Transform3D(Basis(side, Vector3.UP, back), p) * Transform3D(Basis.from_euler(Vector3(0.20 + 0.010 * sin(_clock * 1.1), 0.0, 0.018 * sin(_clock * 0.8))), Vector3.ZERO)
+	_cabin.global_transform = Transform3D(Basis(side, Vector3.UP, back), p) * Transform3D(Basis.from_euler(Vector3({BOOM: 0.015, JOKES: 0.075}.get(_cut, 0.20) + 0.010 * sin(_clock * 1.1), 0.0, 0.018 * sin(_clock * 0.8))), Vector3.ZERO)
 	# ---- the people
 	if _cabin.visible:
 		for q in _crew:
 			var st: Dictionary = _crew[q]["st"]
 			var n: Node3D = _crew[q]["node"]
 			if not st.has("pose"):
-				st["look_at"] = n.to_local(_boss.global_position + Vector3(0, 1.25, 0)) if q == "medic" or _cut != 3 else n.to_local(_mid)
+				st["look_at"] = n.to_local(_boss.global_position + Vector3(0, 1.25, 0)) if q == "medic" and _cut != BOOM or _cut not in [TURNS, BOOM] else n.to_local(_mid)
 			Soldiers.animate(n, st, dt)
-		if _cut == 1 and _t > 4.6 and _boss_st["pose"] != "bench_back":          # he turns round
-			_boss_st["pose"] = "bench_back"
-			_boss_st["pose_secs"] = 0.7
-		if _cut == 3 and _t > 4.4 and _boss_st["pose"] != "bench_sunk":
-			_boss_st["pose"] = "bench_sunk"
-			_boss_st["pose_secs"] = 1.1
-			_crew["heavy"]["st"]["pose"] = "bench_round_l"
-			_crew["heavy"]["st"]["pose_secs"] = 0.6
-		if _cut == 5 and _t > 5.9 and _boss_st["pose"] == "bench_sunk":          # that much he still has to say
-			_boss_st["pose"] = "bench_tied"
-			_boss_st["pose_secs"] = 0.4
-			_crew["engineer"]["st"]["pose"] = "bench_laugh"
-			_crew["engineer"]["st"]["pose_secs"] = 0.5
+		for i in THEN.size():
+			var e: Array = THEN[i]
+			if int(e[0]) == _cut and _t >= float(e[1]) and not _did.has(i):
+				_did[i] = true
+				var st: Dictionary = _boss_st if e[2] == "scorn" else _crew[e[2]]["st"]
+				st["pose"] = e[3]
+				st["pose_secs"] = e[4]
+		_slap(dt)
 		Soldiers.animate(_boss, _boss_st, dt)
 	_flash = maxf(0.0, _flash - dt * 2.6)
 	_glow.light_energy = _flash * 2.4 * (0.8 + 0.2 * sin(_clock * 40.0))
+	# ---- the mountain
+	if _cut == BOOM and _t > GOES and _volcano.t < 0.0:
+		_volcano.erupt()
+		_flash = 1.0
+	if _volcano.t >= 0.0:                         # it's red in here from now on
+		_flash = maxf(_flash, 0.34 + 0.10 * sin(_clock * 6.1) * sin(_clock * 2.3))
 	# ---- the jets
 	while _ran < RUNS.size() and _clock >= float(RUNS[_ran][0]):
 		var r: Array = RUNS[_ran]
@@ -354,13 +459,44 @@ func _live(dt: float) -> void:
 		_all_down = true
 		game.level.ruin_the_rest()
 	# and afterwards what was stored there goes up by itself
-	if _clock > _bang_t and _clock < 46.0:
+	if _clock > _bang_t and _clock < 42.0:
 		_bang_t = _clock + randf_range(0.7, 1.5)
 		var q := _on_ground(randf_range(95, 225), randf_range(50, 185))
 		if game.fx:
 			game.fx.explosion(q + Vector3(0, 1.0, 0), Vector3.UP, randf_range(4.0, 8.0), "ground")
 		game.bank.play("boom/cannon", q, 4.0, randf_range(0.6, 0.9))
 		_flash = maxf(_flash, 0.6)
+
+
+## The slowest slap in the world, and the only thing Flash has ever said.
+func _slap(dt: float) -> void:
+	if _cut == SLAP:
+		if _t > SWINGS and not _did.has("up"):
+			_did["up"] = true
+			_sloth_st["slap"] = int(_sloth_st["slap"]) + 1
+			game.bank.play_flat("sloth/up", -8.0)
+		if _t > HITS and not _did.has("hit"):
+			_did["hit"] = true
+			game.bank.play_flat("sloth/slap", 2.0)
+			game.bank.play_flat("sloth/stars", -8.0)
+			game._shake = maxf(game._shake, 0.5)
+		_stars.visible = _t > HITS + 0.25
+	elif _cut in [CHILD, BOOM]:
+		_stars.visible = _cut == CHILD or _t < GOES + 0.6
+	if _cut in [SLAP, CHILD]:
+		_sloth_st["look_at"] = _sloth.to_local(_boss.global_position + Vector3(0, 1.25, 0))
+	if _stars.visible:
+		var h := _boss.find_child("Skeleton*", true, false) as Skeleton3D
+		var p := _boss.position + Vector3(0.1, 1.45, 0.05)
+		if h:
+			var b := h.find_bone("Neck")
+			if b >= 0:
+				p = _cabin.to_local(h.global_transform * h.get_bone_global_pose(b).origin) + Vector3(0, 0.38, 0)
+		_stars.position = _stars.position.lerp(p, 1.0 if _stars.position == Vector3.ZERO else minf(1.0, dt * 12.0))
+		_stars.rotation.y += dt * 4.5
+		for c in _stars.get_children():
+			(c as Node3D).rotation.y -= dt * 7.0
+	Animals.animate(_sloth, _sloth_st, dt)
 
 
 func _on_ground(x: float, y: float) -> Vector3:
@@ -398,5 +534,6 @@ func _end() -> void:
 	if _smoke:
 		game.level.ruin_fx = null
 		_smoke.queue_free()
+	_volcano.stop()
 	_hid.clear()                               # (nobody comes back: they've all gone home)
 	super._end()

@@ -5,6 +5,8 @@ extends Node3D
 ## out your pistol, shoot some more people, then the quokkas bring your grenades, you throw a lot of grenades, like 3 refills. Flash is shooting many the
 ## whole time, with some cut scenes to him with the gun. The whole time gorillas are also taking grenades from quokkas and raining them down. Air support
 ## comes in... after air support that dog gets your human team up and they get back to the chopper."
+## After playing it: "huge improvement... can you show more of Flash shooting, maybe 5-10 seconds, more gorillas going crazy with the silverback taking
+## grenades from the quokka and taking people out. Matilda the kangaroo gets a stack of bombs, falls back on her tail, then kicks the pack down."
 ##   setup(game, mission)    begin()    tick(dt)          the host decides; stage is shared (mission_fortress.shared), so every computer knows where we are
 ##   pressed_b(who), pressed_f(who)          somebody has pressed B or F: true = that was for us
 ##   stays_down(u)           one of your team who only the dog gets up            spares(u)   nothing worse may happen to that one now
@@ -18,7 +20,12 @@ const MenGuns := preload("res://scripts/line/soldier_guns.gd")
 const G := preload("res://scripts/line/guns.gd")
 enum {OFF, HIT, BOMB, FLASH, THROW, OVER, WAKE, DONE}
 
-const FLIES := 1.35                  # seconds the demo charge is in the air
+const FLIES := 1.55                  # seconds the demo charges are in the air
+const STACK := 4                     # so many, one on top of the other
+const HIGH := 0.31                   # from one to the next
+const LEANS := 1.65                  # seconds after B: back on her tail
+const KICK_AT := 3.00                # and there she goes
+const LANDS := [0.0, -8.0, 6.0, -15.0]          # where on the road they go off, metres from the middle of it
 const KICKS := 0.30                  # and until her feet are there (models_animal_kangaroo.gd)
 const REFILL := 4                    # grenades in one quokka's delivery
 const ENOUGH := 12                   # three refills thrown: that's it (each of you)
@@ -42,10 +49,9 @@ var _cover := Vector3.ZERO
 var _roo := Vector3.ZERO
 var _sloth := Vector3.ZERO
 var _kick_t := -1.0
-var _pack: Node3D
-var _pack_from := Vector3.ZERO
-var _pack_to := Vector3.ZERO
-var _pack_t := -1.0
+var _packs: Array = []               # the demo charges: {node, how: "in" "lie" "go", from, to, t, turn}
+var _brass: Array = []               # [node, speed]: what flies out of the gun in Flash's hands
+var _brass_i := 0
 var _gun: Node3D                     # yours, in Flash's hands
 var _gun_id := "rifle"
 var _muzzle: Marker3D
@@ -328,6 +334,7 @@ func pressed_b(who: Node) -> bool:
 func _kick(who: Node) -> void:
 	_kick_t = t
 	m.charges = false
+	_say("heavy", "She's got a whole STACK of them!", "b25", true)
 	var f := _friend("matilda")
 	var to := _crowd(_k, 11.0)
 	var from := _roo - (_top(_k)[1] as Vector3) * 0.95
@@ -336,13 +343,18 @@ func _kick(who: Node) -> void:
 		n.global_position = _roo
 		f["way"] = PackedVector3Array()
 		n.rotation.y = atan2(-(to - _roo).x, -(to - _roo).z)
-		f["st"]["kick"] = true
-	m.all_do("_rally_kick", [from, to], false)
+		f["st"]["alert"] = true
+		_after(LEANS, func() -> void: f["st"]["prop"] = true)
+		_after(KICK_AT, func() -> void: f["st"]["kick"] = true)
+	m.all_do("_rally_stack", [from], false)
+	_after(KICK_AT, func() -> void: m.all_do("_rally_kick", [from, to], false))
 	var into: Vector3 = _top(_k)[1]
 	var side := into.cross(Vector3.UP)
-	m._all_film([[1.15, _roo + side * 3.3 - into * 1.3 + Vector3(0, 1.0, 0), _roo + Vector3(0, -0.75, 0) - into * 0.4, 52.0],
-		[3.5, _crowd(_k, -2.0) + side * 9.0 + Vector3(0, 5.0, 0), to + Vector3(0, -1.2, 0), 56.0]])
-	_after(KICKS + FLIES, _bang.bind(who, to))
+	m._all_film([[LEANS + 0.05, from - into * 1.9 + side * 1.35 + Vector3(0, 0.62, 0), _roo + Vector3(0, -0.72, 0) - into * 0.3, 50.0],          # the others land on the first one
+		[KICK_AT + KICKS + 0.30 - LEANS, _roo + side * 3.1 - into * 0.75 + Vector3(0, 0.85, 0), _roo + Vector3(0, -0.72, 0) - into * 0.25, 50.0],          # back on her tail
+		[FLIES - 0.43, _roo + into * 2.7 + side * 1.1 + Vector3(0, 2.0, 0), _roo.lerp(to, 0.55) + Vector3(0, 1.2, 0), 58.0],          # there they go
+		[4.0, _crowd(_k, -2.0) + side * 9.0 + Vector3(0, 5.0, 0), to + Vector3(0, -1.2, 0), 58.0]])
+	_after(KICK_AT + KICKS + FLIES, _bang.bind(who, to))
 	m.title = ""
 	m.hint = ""
 	m.aim = Vector3.INF
@@ -363,10 +375,12 @@ func _bang(who: Node, to: Vector3) -> void:
 	game.shots.explode(to + Vector3(0, 0.6, 0), 900.0, 10.4, by, 1, true)
 	_after(0.28, func() -> void: game.shots.explode(to - along * 8.0 + Vector3(0, 0.6, 0), 500.0, 9.0, by, 1, true))
 	_after(0.55, func() -> void: game.shots.explode(to + along * 6.0 + Vector3(0, 0.6, 0), 300.0, 7.0, by, 1))
+	_after(0.95, func() -> void: game.shots.explode(to - along * 15.0 + Vector3(0, 0.6, 0), 500.0, 9.0, by, 1, true))
 	m._line = minf(14.0, m._line + 5.0)
 	var f := _friend("matilda")
 	if not f.is_empty():
 		f["st"]["kick"] = false
+		f["st"].erase("prop")
 	_after(0.5, func() -> void: game.hud.banner("DIRECT HIT!", "", true))
 	_say("heavy", "DIRECT HIT! Did that kangaroo just...?", "b3", true)
 
@@ -455,8 +469,9 @@ func _take(who: Node) -> void:
 	m.all_do("_rally_quiet", [], false)
 	m.counter = ""
 	if not f.is_empty():
-		_stand(f, _sloth)
 		var n: Node3D = f["node"]
+		if n.global_position.distance_to(_sloth) > 0.6:
+			_stand(f, _sloth)
 		f["st"] = {"speed": 0.0, "gun": true}
 		var to := _crowd(NEIGHBOUR[_k], 10.0)
 		var d := ((to - _sloth) * Vector3(1, 0, 1)).normalized()
@@ -464,7 +479,7 @@ func _take(who: Node) -> void:
 		for u in game.foes():                  # whoever stands right beside him is the first
 			if is_instance_valid(u) and u.brain and u.global_position.distance_to(_sloth) < 9.0:
 				u._die((u.global_position - _sloth).normalized() * 3.0 + Vector3(0, 1.5, 0), "bullet", false)
-		_film_flash(2.1, 2.2)
+		_film_flash_long()
 	_say("medic", "Is that sloth... SHOOTING?", "t1", true)
 	_to_throw(who)
 
@@ -478,6 +493,20 @@ func _film_flash(front: float, back: float) -> void:
 	if back > 0.0:
 		cuts.append([back, _sloth - d * 2.0 - side * 0.75 + Vector3(0, 1.45, 0), to + Vector3(0, -1.4, 0), 54.0])
 	m._all_film(cuts)
+
+
+## (The owner: "can you show more of Flash shooting, maybe 5-10 seconds".) From in front, over his shoulder, from where they come, and right beside
+## him, where the brass flies.
+func _film_flash_long() -> void:
+	var to := _crowd(NEIGHBOUR[_k], 10.0)
+	var d := _front()
+	var side := d.cross(Vector3.UP)
+	var w: Dictionary = m._horde.ways[NEIGHBOUR[_k]]
+	var down: Vector3 = m._horde._on(w, float(w["len"]) - 4.6)[0]
+	m._all_film([[2.2, _sloth + d * 1.75 + side * 0.85 + Vector3(0, 0.78, 0), _sloth + Vector3(0, -0.90, 0), 50.0],
+		[2.5, _sloth - d * 2.0 - side * 0.75 + Vector3(0, 1.45, 0), to + Vector3(0, -1.4, 0), 54.0],
+		[2.4, down - side * 0.5 + Vector3(0, 1.35, 0), _sloth + Vector3(0, -0.95, 0), 32.0],
+		[2.3, _sloth + d * 0.42 + side * 1.30 + Vector3(0, 0.66, 0), _sloth + d * 0.22 + Vector3(0, -0.92, 0), 46.0]])
 
 
 ## What the card at the right says while the animals run this.
@@ -505,8 +534,9 @@ func _to_throw(_who: Node) -> void:
 	m.hint = "The quokkas keep bringing you more. Key 1 is your pistol."
 	m.aim = Vector3.INF
 	m.aim_name = ""
-	_after(4.4, func() -> void: game.hud.banner("GRENADES!", "The quokkas bring them, you throw them: G. Your pistol is on key 1.", true))
-	_say_later(4.3, "engineer", "Quokkas! With grenades! Throw them all!", "t2")
+	_after(9.5, func() -> void: game.hud.banner("GRENADES!", "The quokkas bring them, you throw them: G. Your pistol is on key 1.", true))
+	_say_later(4.6, "heavy", "He's SMILING. Why is he smiling?!", "t1b")
+	_say_later(9.4, "engineer", "Quokkas! With grenades! Throw them all!", "t2")
 
 
 func need() -> int:
@@ -533,30 +563,122 @@ func _throwing(_dt: float, _who: Node) -> void:
 		_say("sniper", "Flash is still shooting. He hasn't blinked. He CAN'T blink that fast.", "t5")
 
 
-## (The owner: "the gorillas need to be going crazy, beating their chests while some throw grenades, and worth a short cut scene to them doing both".)
+## (The owner: "the gorillas need to be going crazy, beating their chests while some throw grenades, and worth a short cut scene to them doing both", and
+## then: "more gorillas... with the silverback taking grenades from the quokka and taking people out".)
 func _film_apes() -> void:
-	var p: Vector3 = m.troop.apes[0]["pos"]
-	var q: Vector3 = m.troop.apes[2]["pos"]
-	var ready_: bool = [0, 2].all(func(i): return m.troop.apes[i]["job"] == "stay")
+	var apes: Array = m.troop.apes
+	var p: Vector3 = apes[0]["pos"]
+	var q: Vector3 = apes[2]["pos"]
+	var ready_: bool = [0, 2].all(func(i): return apes[i]["job"] == "stay")
 	if not ready_:
 		_film_flash(2.4, 0.0)
 		return
 	var mid := p.lerp(q, 0.5)
 	var into: Vector3 = _top(_k)[1]
 	var side := into.cross(Vector3.UP)
-	# from below, from where the others see them: both drum on their chests
-	_ape_does(0, "beat", 2.5)
-	_ape_does(2, "beat", 2.4)
-	# then over their shoulders: one throws, the other drums, and the other way round
-	_after(2.45, func() -> void: _ape_does(0, "throw", 0.9))
-	_after(3.45, func() -> void:
-		_ape_does(2, "throw", 0.9)
-		_ape_does(0, "beat", 1.8))
-	m._all_film([[2.4, mid - into * 3.7 + side * 0.5 + Vector3(0, 0.75, 0), mid + Vector3(0, -0.15, 0), 54.0],
-		[2.7, mid + into * 4.4 + side * 1.2 + Vector3(0, 2.1, 0), mid - into * 4.0 + Vector3(0, -0.5, 0), 62.0],
-		[1.7, _sloth + _front() * 1.8 - _front().cross(Vector3.UP) * 0.8 + Vector3(0, 0.75, 0), _sloth + Vector3(0, -0.90, 0), 46.0]])
+	var cuts := []
+	var at := 0.0
+	# ---- all of them have gone mad: the two beside you, from below, where the others see them
+	_ape_does(0, "beat", 2.6)
+	_ape_does(2, "beat", 2.5)
+	cuts.append([2.3, mid - into * 3.7 - side * 0.7 + Vector3(0, 0.75, 0), mid + Vector3(0, -0.15, 0), 54.0])
+	at += 2.3
+	# ---- and the three at the other roads: Mama Safi on the ground, the young ones on their chests
+	for e: Array in [[1, "slam", 1.25], [4, "beat", 1.15], [3, "beat", 1.15]]:
+		var a: Dictionary = apes[e[0]]
+		if a["job"] != "stay":
+			continue
+		var in_: Vector3 = _top(_road[e[0]])[1]
+		var tall: float = {1: 1.0, 3: 0.72, 4: 0.70}[e[0]]
+		_after(maxf(0.01, at - 0.25), func() -> void: _ape_does(e[0], e[1], 1.3))
+		if e[1] == "slam":
+			_after(at + 0.50, func() -> void: _ape_does(1, "slam", 0.8))
+		cuts.append([e[2], (a["pos"] as Vector3) - in_ * 3.3 * tall + in_.cross(Vector3.UP) * 1.3 * tall + Vector3(0, 0.6, 0), (a["pos"] as Vector3) + Vector3(0, 0.95 * tall - 1.5, 0), 52.0])
+		at += float(e[2])
+	# ---- the silverback gets one from a quokka
+	var h: Dictionary = helpers[0]
+	var n: Node3D = h["node"]
+	var to_him := (into * 0.55 + side * 0.85).normalized()          # where the quokka stands: behind him, to the side
+	var spot: Vector3 = game.level.near(p + to_him * 1.42)
+	var gift := at + 0.95
+	var go := at + 2.45
+	_after(maxf(0.01, at - 0.45), func() -> void:
+		if stage != THROW:
+			return
+		h["at"] = spot
+		n.global_position = spot
+		h["again"] = 0.0
+		h["hold"] = true
+		_does[0]["yaw"] = atan2(-to_him.x, -to_him.z)
+		_does[0]["t"] = 99.0
+		apes[0]["st"].merge({"beat": false, "up": 0.0, "hoot": false, "low": 1.0, "reach": 1.0}, true))
+	_after(gift, func() -> void:
+		if stage != THROW:
+			return
+		m.all_do("_rally_gift", [0, 1.35 + 0.62], false)
+		h["st"]["carry"] = false
+		h["st"]["offer"] = 0.0
+		h["again"] = 1.2
+		h["hold"] = false
+		game.sound("ape/grunt", p, 6.0, 0.9))
+	_after(gift + 0.45, func() -> void: apes[0]["st"].merge({"low": 0.0, "reach": 0.0, "up": 1.0, "hoot": true}, true))
+	_after(gift + 0.55, func() -> void: _does[0].erase("yaw"))
+	var hand := p + to_him * 0.95
+	var aside := to_him.cross(Vector3.UP)
+	if aside.dot(into) > 0.0:
+		aside = -aside
+	cuts.append([1.75, hand + aside * 2.2 + Vector3(0, 0.95, 0), hand + Vector3(0, -0.82, 0), 50.0])
+	# ---- and lets go of it, with one hand
+	_after(go - 0.10, func() -> void:
+		if stage == THROW:
+			apes[0]["st"]["lob"] = int(apes[0]["st"].get("lob", 0)) + 1)
+	var from := p + Vector3(0, 2.35, 0) - into * 0.5
+	_after(go + 0.52, func() -> void:
+		if stage != THROW:
+			return
+		var w := _thickest()                     # [road, how far behind their front line]: that's where it lands
+		var to := _crowd(w[0], w[1]) + Vector3(0, 0.3, 0)
+		m.all_do("_rally_throws", [from, _crowd(_k, 9.0) + Vector3(0, 0.3, 0), 1.6], false)
+		if w[0] != _k:
+			m.all_do("_rally_throws", [_top(w[0])[0] + Vector3(0, 9.0, 0), to, 1.15], false)
+		# (the camera stands over the middle of the road: they come running right at us)
+		m.all_do("_rally_look", [[2.75, _crowd(w[0], w[1] - 9.5) + Vector3(0, 2.9, 0), to + Vector3(0, -1.3, 0), 52.0]], false)
+		_after(1.15, func() -> void:
+			game.shots.explode(to, 420.0, 8.5, null, 1)
+			m._line = minf(14.0, m._line + 2.0))
+		_after(1.5, func() -> void: game.shots.explode(to + Vector3(1.5, 0, 1.5), 200.0, 6.0, null, 1)))
+	cuts.append([1.60, p + into * 2.5 - side * 1.5 + Vector3(0, 1.55, 0), p - into * 5.0 + Vector3(0, 0.1, 0), 60.0])
+	cuts.append([2.75, _crowd(_k, 0.0) + Vector3(0, 2.9, 0), _crowd(_k, 9.0) + Vector3(0, -1.0, 0), 56.0])          # where it lands (_rally_look knows better by then)
+	# ---- that was him
+	var end := go + 1.25 + 2.4
+	_after(end - 0.35, func() -> void:
+		_ape_does(0, "beat", 2.4)
+		_ape_does(2, "slam", 0.8))
+	_after(end + 0.45, func() -> void: _ape_does(2, "beat", 1.9))
+	_after(end + 0.5, func() -> void:
+		if stage == THROW:
+			game.shots.explode(_crowd(_k, 11.0) + Vector3(0, 0.3, 0), 250.0, 7.0, null, 1))
+	cuts.append([2.3, p - into * 3.0 - side * 1.3 + Vector3(0, 0.60, 0), p + Vector3(0, -0.05, 0), 52.0])
+	m._all_film(cuts)
 	_say("heavy", "And who gave the GORILLAS grenades?!", "t3", true)
-	_say_later(3.4, "medic", "The quokkas did.", "t4")
+	_say_later(maxf(3.4, gift - 0.4), "medic", "The quokkas did.", "t4")
+
+
+## Where most of them are, [road, metres behind their front line]; rather on this road than on another one, and not where Flash shoots.
+func _thickest() -> Array:
+	var best := [_k, 8.0]
+	var most := 0
+	for k: int in [_k] + range(m._horde.ways.size()).filter(func(x): return x != _k and x != NEIGHBOUR[_k]):
+		for more in range(5, 33, 4):
+			var c := _crowd(k, more)
+			var n := 0
+			for i in m._horde.n:
+				if m._horde.road[i] == k and m._horde.state[i] in [1, 2] and m._horde.pos[i].distance_squared_to(c) < 42.0:
+					n += 1
+			if n > most + (1 if k == _k else 3):
+				most = n
+				best = [k, float(more)]
+	return best
 
 
 func _front() -> Vector3:
@@ -603,6 +725,8 @@ func _ape_does(i: int, what: String, secs: float) -> void:
 	d["what"] = what
 	d["t"] = secs
 	d["n"] = int(d["n"]) + 1
+	d.erase("yaw")
+	st.merge({"reach": 0.0, "low": 0.0}, true)
 	st["beat"] = what == "beat"
 	st["up"] = 1.0 if what == "beat" else 0.0
 	st["hoot"] = what == "beat" and int(d["n"]) % 2 == 0
@@ -632,7 +756,7 @@ func _apes(dt: float) -> void:
 			continue
 		var d: Dictionary = _does[i]
 		var out: Vector3 = -(_top(_road[i])[1] as Vector3)
-		a["yaw"] = atan2(-out.x, -out.z)
+		a["yaw"] = d.get("yaw", atan2(-out.x, -out.z))
 		d["t"] = float(d["t"]) - dt
 		if float(d["t"]) > 0.0:
 			continue
@@ -642,7 +766,7 @@ func _apes(dt: float) -> void:
 			2:
 				_ape_does(i, "slam", 0.75)
 			_:
-				_ape_does(i, "throw", randf_range(0.95, 1.3))
+				_ape_does(i, "beat" if m.film() else "throw", randf_range(0.95, 1.3))          # (while everybody watches the silverback, nobody else fills his road with smoke)
 
 
 func _ape_throws(i: int) -> void:
@@ -662,6 +786,19 @@ func _ape_throws(i: int) -> void:
 		_after(secs, func() -> void:
 			if stage < WAKE:
 				game.shots.explode(to, 190.0, 6.0, null, 1)))
+
+
+## On every computer: a quokka has put one into the silverback's right hand. He has it for so many seconds.
+func gift(i: int, secs: float) -> void:
+	if i < 0 or i >= m.troop.apes.size():
+		return
+	var hold := (m.troop.apes[i]["node"] as Node3D).find_child("Hold", true, false) as Node3D
+	if hold == null:
+		return
+	var n: Node3D = quokkas._grenade()
+	n.scale = Vector3.ONE * 2.2
+	hold.add_child(n)
+	n.create_tween().tween_callback(n.queue_free).set_delay(clampf(secs, 0.1, 6.0))
 
 
 ## On every computer: the grenade is in his hands until he lets go.
@@ -701,7 +838,7 @@ func _helpers(dt: float) -> void:
 			var ape: Vector3 = m.troop.apes[h["ape"]]["pos"] - n.global_position
 			n.rotation.y = lerp_angle(n.rotation.y, atan2(-ape.x, -ape.z), minf(1.0, dt * 9.0))
 			h["again"] = float(h.get("again", 0.0)) - dt
-			if float(h["again"]) <= 0.0:       # the next one, please
+			if float(h["again"]) <= 0.0 or h.get("hold", false):       # the next one, please
 				st["carry"] = true
 				st["offer"] = move_toward(float(st.get("offer", 0.0)), 1.0, dt * 3.5)
 				st["happy"] = 0.0
@@ -757,7 +894,7 @@ func _shoot(dt: float) -> void:                # the host: two or three a second
 	_kill_t -= dt
 	if _kill_t > 0.0:
 		return
-	_kill_t = randf_range(0.25, 0.5)
+	_kill_t = randf_range(0.25, 0.5) * (0.42 if m.film() else 1.0)          # (when everybody is looking he shows what he can do)
 	if _aim_at != Vector3.INF:                 # he turns with it
 		var n := _gun.get_parent() as Node3D
 		var d := _aim_at - n.global_position
@@ -781,7 +918,7 @@ func _someone(eye: Vector3) -> Vector3:
 	var out := -(_top(best)[1] as Vector3)
 	for i in 8:
 		var p: Vector3 = m._horde.someone_for(eye, 62.0)
-		if p != Vector3.INF and ((p - eye) * Vector3(1, 0, 1)).normalized().dot(out) > 0.72:
+		if p != Vector3.INF and ((p - eye) * Vector3(1, 0, 1)).normalized().dot(out) > 0.82:
 			return p
 	return Vector3.INF
 
@@ -801,8 +938,8 @@ func _process(dt: float) -> void:
 		if _shot_t <= 0.0:
 			_burst -= 1
 			if _burst <= 0:
-				_burst = randi_range(5, 9)
-				_shot_t = 0.42
+				_burst = randi_range(5, 9) * (2 if m.film() else 1)
+				_shot_t = 0.24 if m.film() else 0.42
 				_aim_at = _someone(_gun.global_position + Vector3(0, 0.3, 0))
 			else:
 				_shot_t = 0.095
@@ -812,6 +949,7 @@ func _process(dt: float) -> void:
 					game.shots._tracer(a, a + d * (a.distance_to(_aim_at) + 6.0), 1)
 					if game.fx:
 						game.fx.muzzle_flash(_muzzle, 0.9)
+					_throw_brass()
 					game.bank.gun({"lmg": "mg", "smg": "smg", "sniper": "sniper"}.get(_gun_id, "rifle"), a)
 		shake = clampf(_shot_t / 0.095, 0.0, 1.0) if _burst > 0 else 0.0
 	var aim := 0.0
@@ -823,11 +961,63 @@ func _process(dt: float) -> void:
 	_gun.position = GRIP + Vector3(0, 0.004 * shake, 0.030 * shake)
 
 
+## An empty case, out to the right of the gun.
+func _throw_brass() -> void:
+	if DisplayServer.get_name() == "headless" or not game.near_camera(_gun.global_position, 14.0):
+		return
+	if _brass.is_empty():
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0075
+		c.bottom_radius = 0.0075
+		c.height = 0.045
+		c.radial_segments = 7
+		c.rings = 1
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color(0.86, 0.62, 0.22)
+		gold.metallic = 0.85
+		gold.roughness = 0.28
+		c.material = gold
+		for i in 14:
+			var mi := MeshInstance3D.new()
+			mi.mesh = c
+			mi.visible = false
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			_brass.append([mi, Vector3.ZERO])
+	var e: Array = _brass[_brass_i % _brass.size()]
+	_brass_i += 1
+	var b := _gun.global_basis.orthonormalized()
+	(e[0] as Node3D).global_transform = Transform3D(Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, 0)), _gun.global_position + b * Vector3(0.03, 0.05, -0.06))
+	e[1] = b * Vector3(randf_range(1.3, 2.1), randf_range(1.5, 2.3), randf_range(0.0, 0.7))
+	(e[0] as Node3D).visible = true
+
+
 # ================================================================= things in the air, on every computer
 func put_pack(p: Vector3) -> void:
-	if is_instance_valid(_pack):
-		_pack.queue_free()
-	_pack = Node3D.new()
+	for q in _packs:
+		q["node"].queue_free()
+	_packs.clear()
+	_packs.append({"node": _one_pack(), "how": "lie", "t": 0.0, "turn": 0.0})
+	_packs[0]["node"].global_position = p + Vector3(0, 0.16, 0)
+
+
+## And three more on top of it, one after the other.
+func stack_packs(p: Vector3) -> void:
+	if _packs.is_empty():
+		put_pack(p)
+	while _packs.size() < STACK:
+		var i := _packs.size()
+		var n := _one_pack()
+		n.visible = false
+		var to := p + Vector3(0, 0.16 + HIGH * i, 0)
+		for q in _packs.map(func(e): return e["node"]) + [n]:
+			for l in q.find_children("*", "OmniLight3D", true, false):
+				(l as OmniLight3D).light_energy = 0.42
+		_packs.append({"node": n, "how": "in", "from": to + Vector3(-1.7 if i % 2 else 1.9, 1.5, 1.2), "to": to, "t": -0.28 * i, "turn": [0.0, 0.14, -0.10, 0.20][i % 4]})
+
+
+func _one_pack() -> Node3D:
+	var _pack := Node3D.new()
 	add_child(_pack)
 	var olive := StandardMaterial3D.new()
 	olive.albedo_color = Color(0.27, 0.28, 0.15)
@@ -861,16 +1051,30 @@ func put_pack(p: Vector3) -> void:
 	lamp.material_override = red
 	lamp.position = Vector3(0, 0.21, 0)
 	_pack.add_child(lamp)
-	_pack.global_position = p + Vector3(0, 0.16, 0)
-	_pack_t = -1.0
+	return _pack
 
 
+## Off they go, all four, each to a place of its own on the road.
 func kick_pack(from: Vector3, to: Vector3) -> void:
-	if not is_instance_valid(_pack):
+	if _packs.size() < STACK:
 		put_pack(from)
-	_pack_from = from + Vector3(0, 0.3, 0)
-	_pack_to = to + Vector3(0, 0.4, 0)
-	_pack_t = -KICKS
+		stack_packs(from)
+	var along := Vector3.ZERO
+	var best := 1e9
+	for w: Dictionary in m._horde.ways if is_instance_valid(m._horde) else []:
+		for back in range(2, 40, 3):
+			var o: Array = m._horde._on(w, float(w["len"]) - back)
+			if (o[0] as Vector3).distance_squared_to(to) < best:
+				best = (o[0] as Vector3).distance_squared_to(to)
+				along = o[1]
+	for i in _packs.size():
+		var q: Dictionary = _packs[i]
+		q["how"] = "go"
+		q["from"] = from + Vector3(0, 0.16 + HIGH * i, 0)
+		q["to"] = to + along * float(LANDS[i]) + Vector3(0, 0.4, 0)
+		q["t"] = -KICKS
+		q["long"] = FLIES + [0.0, 0.28, 0.55, 0.95][i]
+		q["node"].visible = true
 
 
 func throw_one(from: Vector3, to: Vector3, secs: float) -> void:
@@ -882,18 +1086,39 @@ func throw_one(from: Vector3, to: Vector3, secs: float) -> void:
 
 
 func _fly(dt: float) -> void:
-	if is_instance_valid(_pack) and _pack_t > -5.0 and _pack_t != -1.0:
-		var was := _pack_t
-		_pack_t += dt
-		if was < 0.0 and _pack_t >= 0.0:
-			game.bank.play("sloth/slap" if game.bank.has("sloth/slap") else "hit/metal", _pack_from, 8.0, 0.8)
-		if _pack_t >= 0.0:
-			var k := clampf(_pack_t / FLIES, 0.0, 1.0)
-			_pack.global_position = _pack_from.lerp(_pack_to, k) + Vector3(0, 6.5 * 4.0 * k * (1.0 - k), 0)
-			_pack.rotation = Vector3(-9.0 * k, 3.0 * k, 4.0 * k)
+	for q in _packs.duplicate():
+		var n: Node3D = q["node"]
+		if q["how"] == "lie":
+			continue
+		var was: float = q["t"]
+		q["t"] = was + dt
+		if float(q["t"]) < 0.0:
+			continue
+		if q["how"] == "in":
+			var k := clampf(float(q["t"]) / 0.34, 0.0, 1.0)
+			n.visible = true
+			n.global_position = (q["from"] as Vector3).lerp(q["to"], k) + Vector3(0, 0.7 * 4.0 * k * (1.0 - k), 0)
+			n.rotation = Vector3(2.0 * (1.0 - k), float(q["turn"]) + 3.0 * (1.0 - k), 1.2 * (1.0 - k))
 			if k >= 1.0:
-				_pack.queue_free()
-				_pack = null
+				q["how"] = "lie"
+				game.bank.play("hit/metal", n.global_position, 2.0, 0.62)
+			continue
+		if was < 0.0 and q == _packs[0]:
+			game.bank.play("sloth/slap" if game.bank.has("sloth/slap") else "hit/metal", q["from"], 8.0, 0.8)
+		var k := clampf(float(q["t"]) / float(q["long"]), 0.0, 1.0)
+		var i: int = _packs.find(q)
+		n.global_position = (q["from"] as Vector3).lerp(q["to"], k) + Vector3(0, (5.2 + 0.9 * i) * 4.0 * k * (1.0 - k), 0)
+		n.rotation = Vector3(-9.0 * k, (3.0 + i) * k, (4.0 - 2.5 * i) * k)
+		if k >= 1.0:
+			n.queue_free()
+			_packs.erase(q)
+	for e in _brass:
+		var n: Node3D = e[0]
+		if n.visible:
+			e[1] = (e[1] as Vector3) + Vector3(0, -9.8 * dt, 0)
+			n.global_position += (e[1] as Vector3) * dt
+			n.rotate_object_local(Vector3.RIGHT, 22.0 * dt)
+			n.visible = (e[1] as Vector3).y > -6.5
 	for q in _in_air.duplicate():
 		q["t"] = float(q["t"]) + dt
 		var k := clampf(float(q["t"]) / float(q["long"]), 0.0, 1.0)
@@ -916,7 +1141,7 @@ func wake() -> void:
 	for a in m.troop.apes:
 		if a["job"] in ["stay", "go"]:
 			a["job"] = "follow"
-			a["st"].merge({"beat": false, "up": 0.0, "hoot": false}, true)
+			a["st"].merge({"beat": false, "up": 0.0, "hoot": false, "reach": 0.0, "low": 0.0}, true)
 	_down = _down.filter(func(u): return is_instance_valid(u) and u.alive and u.downed)
 	_down.sort_custom(func(a, b): return a.kit_id == "medic" and b.kit_id != "medic")
 	var f := _friend("bruno")

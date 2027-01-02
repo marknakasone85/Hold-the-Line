@@ -9,7 +9,8 @@ extends RefCounted
 ## eat true     sits, peels what's in its right hand and eats it (EAT: when)          push true   both hands against a wall or a truck
 ## charge true  with speed: head low, hooting                hoot true    lips forward, chest up       hat true   carries its head level
 ## ride true    biscuit, lying on Mama Safi's back: put him under her node "Rider" at zero
-## slam, swing, throw   numbers that go up by one: each time ONE slam / sweep / throw (TIMES says when it lands or lets go)
+## low 0..1     with reach: somebody very small is giving it something, the hand goes down to them
+## slam, swing, throw, lob   numbers that go up by one: each time ONE slam / sweep / throw / overarm throw with the right hand (TIMES says when)
 ## Nodes right under the model, moved every frame (not scaled, so a hat stays the size it is):
 ##   Hold (right palm), Hold2 (left palm): +Y towards the thumb (what's in the fist sticks out that way), +Z out of the palm
 ##   Carry: between and above both hands, X from hand to hand, +Y away from the palms      Hat: on top of the head
@@ -27,6 +28,7 @@ const TIMES := {
 	"slam": {"long": 0.70, "hit": 0.35},
 	"swing": {"long": 0.60, "go": 0.30},
 	"throw": {"long": 0.90, "grab": 0.24, "go": 0.62},
+	"lob": {"long": 1.15, "go": 0.62},
 }
 const SLAM_AT := Vector3(0, 0, -1.12)
 const SWING_AT := Vector3(0, 1.0, -1.40)
@@ -140,7 +142,7 @@ static func build(who := "tumbo") -> Node3D:
 	var d: Dictionary = _made[who]
 	var m := Kit.spawn("gorilla", d["rig"], d["mesh"], d["mat"], {"who": who, "k": SIZE[who], "legs": d["legs"], "d": d,
 		"up": 0.0, "sit": 0.0, "beat": 0.0, "reach": 0.0, "eat": 0.0, "charge": 0.0, "push": 0.0, "hoot": 0.0, "ride": 0.0, "hat": 0.0,
-		"eat_t": 0.0, "slam": [-1, -1.0], "swing": [-1, -1.0], "throw": [-1, -1.0], "jump": 1.0, "was": [], "from": [],
+		"eat_t": 0.0, "slam": [-1, -1.0], "swing": [-1, -1.0], "throw": [-1, -1.0], "lob": [-1, -1.0], "lo": 0.0, "jump": 1.0, "was": [], "from": [],
 		"lag": Vector3.ZERO, "act": 0, "act_t": 3.0 + randf() * 4.0, "act_w": 0.0, "lid": {"tumbo": 0.26, "knuckles": 0.24, "mama_safi": 0.18, "biscuit": 0.02}.get(who, 0.08), "low": LOOKS[who]["dy"], "bph": 0.0, "pph": 0.0})
 	var a: Dictionary = m.get_meta("an")
 	var sk := m.get_node("Skeleton") as Skeleton3D
@@ -710,6 +712,7 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	var t_slam := _count(a, st, "slam", dt)
 	var t_swing := _count(a, st, "swing", dt)
 	var t_throw := _count(a, st, "throw", dt)
+	var t_lob := _count(a, st, "lob", dt)
 	var beating := bool(st.get("beat", false))
 	var eating := bool(st.get("eat", false))
 	var riding := bool(st.get("ride", false))
@@ -837,6 +840,22 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 		rol = lerpf(rol, 0.0, et)
 		cyaw = lerpf(cyaw, 0.0, et)
 		crol = lerpf(crol, 0.0, et)
+	var el := 0.0
+	var lw := 0.0
+	var lf := 0.0
+	if t_lob >= 0.0:                                           # one hand, over the shoulder
+		el = Kit.ss(0.0, 0.14, t_lob) * (1.0 - Kit.ss(0.90, 1.15, t_lob))
+		lw = Kit.ss(0.06, 0.44, t_lob)
+		lf = clampf((t_lob - 0.48) / 0.20, 0.0, 1.0)
+		lf = lf * lf * (3.0 - 2.0 * lf)
+		pel = pel.lerp(Vector3(lerpf(0.05 * lw, -0.06, lf), h0.y - 0.16, lerpf(0.34 + 0.05 * lw, 0.24, lf)), el)
+		pit = lerpf(pit, lerpf(0.66 + 0.14 * lw, 0.36, lf), el)
+		hpit = lerpf(hpit, 0.0, el)
+		cpit = lerpf(cpit, lerpf(0.06 + 0.12 * lw, -0.20, lf), el)
+		yaw = lerpf(yaw, lerpf(-0.28 * lw, 0.26, lf), el)
+		cyaw = lerpf(cyaw, lerpf(-0.50 * lw, 0.42, lf), el)
+		rol = lerpf(rol, 0.0, el)
+		crol = lerpf(crol, lerpf(0.10 * lw, -0.12, lf), el)
 	# ---- a move that begins in the middle of another one starts from where the body was
 	var ju: float = a["jump"]
 	var was: Array = a["from"]
@@ -878,7 +897,7 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	# ---- the head: steady, whatever the body does
 	var ly: float = a["ly"]
 	var lp: float = a["lp"]
-	var still := (1.0 - 0.8 * maxf(maxf(maxf(ch, es), maxf(ew, et)), bt)) * (1.0 - 0.75 * rc) * (1.0 - 0.8 * ea)
+	var still := (1.0 - 0.8 * maxf(maxf(maxf(ch, es), maxf(ew, maxf(et, el))), bt)) * (1.0 - 0.75 * rc) * (1.0 - 0.8 * ea)
 	ly *= still
 	lp *= still
 	var eat_t: float = a["eat_t"]
@@ -902,7 +921,7 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 	ps.world(HEAD, Quaternion.from_euler(Vector3(hx, hy, hz)))
 	# ---- the face
 	var hoo := maxf(ho * (0.75 + 0.25 * sin(t * 15.0)), maxf(0.75 * ch, bt * (0.45 + 0.25 * sin(t * 12.0))))
-	hoo = maxf(hoo, 0.7 * maxf(es * (1.0 - 0.6 * sf), maxf(ew, et * tl)))
+	hoo = maxf(hoo, 0.7 * maxf(es * (1.0 - 0.6 * sf), maxf(ew, maxf(et * tl, el * lw))))
 	var grind := chew * sin(t * 9.5)
 	var jaw := 0.27 * hoo + 0.20 * ch + 0.34 * bite * (1.0 - Kit.ss(0.85, 1.0, bite)) + chew * (0.035 + 0.045 * sin(t * 9.5 + 1.0)) + 0.03 * Kit.ss(0.7, 1.0, sin(t * 0.37 + sd)) * idle
 	jaw += 0.16 * bite
@@ -962,7 +981,7 @@ static func animate(m: Node3D, a: Dictionary, st: Dictionary, dt: float) -> void
 		Kit.plant(ps, legs[o], p, tip, 0.0 if p.y < 0.006 else 0.7, out)
 	# ---- shoulders and arms
 	_arms(ps, a, d, t, dt, {"mw": mw, "U": U, "S": S, "rc": rc, "ea": ea, "bt": bt, "pu": pu, "ri": ri, "es": es, "sf": sf, "sr": sr, "ew": ew, "wf": wf,
-		"et": et, "tl": tl, "tg": tg, "ch": ch, "gal": gal, "step": step, "sinc": sinc, "bite": bite, "eat_t": eat_t, "beat_ph": beat_ph, "jw": jw, "was": was, "now": now, "idle": idle})
+		"et": et, "tl": tl, "tg": tg, "el": el, "lw": lw, "lf": lf, "lo": _ease(a, "lo", clampf(float(st.get("low", 0.0)), 0.0, 1.0), dt, 5.0), "ch": ch, "gal": gal, "step": step, "sinc": sinc, "bite": bite, "eat_t": eat_t, "beat_ph": beat_ph, "jw": jw, "was": was, "now": now, "idle": idle})
 	a["was"] = now
 	_spots(a, ps, d, k)
 
@@ -1073,7 +1092,7 @@ static func _arms(ps: Bones, a: Dictionary, d: Dictionary, t: float, dt: float, 
 			fin = _mix(fin, FLAT, bt)
 		# ---- an open hand, please
 		if rc > 0.0 and i == 1:
-			p = p.lerp(Vector3(0.215, 1.065 + float(a["low"]) * 1.2 + 0.010 * sin(t * 1.7), minf(sh.z - 0.80, -0.96)), rc)
+			p = p.lerp(Vector3(0.215, 1.065 + float(a["low"]) * 1.2 + 0.010 * sin(t * 1.7), minf(sh.z - 0.80, -0.96)) - Vector3(0.06, 0.40, 0.0) * float(w["lo"]), rc)
 			q = q.slerp(_hq["give"][1], rc)
 			pole = pole.lerp(Vector3(0.45, -1.0, 0.10), rc)
 			fin = _mix(fin, OPEN, rc)
@@ -1155,6 +1174,26 @@ static func _arms(ps: Bones, a: Dictionary, d: Dictionary, t: float, dt: float, 
 			q = q.slerp(tq, et)
 			pole = pole.lerp(Vector3(sg * 0.9, -0.35, 0.35).lerp(Vector3(sg * 1.0, -0.2, -0.3), tl), et)
 			fin = _mix(fin, _mix([-0.70, -0.62, -0.40, 0.3], FLAT, tg), et)
+		# ---- over the shoulder with the right one, the left one points the way
+		var el: float = w["el"]
+		if el > 0.0:
+			var lw: float = w["lw"]
+			var lf: float = w["lf"]
+			if i == 1:
+				var near := sh + Vector3(0.10, -0.20, -0.42)
+				var back := sh + Vector3(0.34, 0.42, 0.40)
+				var gone := sh + Vector3(-0.10, 0.18, -0.88)
+				var pt := near.lerp(back, lw) + Vector3(0.18, 0.0, 0.0) * sin(PI * lw)
+				pt = pt.lerp(gone, lf) + Vector3(0.0, 0.42, 0.0) * sin(PI * lf)
+				p = p.lerp(pt, el)
+				q = q.slerp((_hq["grip"][1] as Quaternion).slerp(_hq["high"][1], lw).slerp(_hq["wall"][1], lf), el)
+				pole = pole.lerp(Vector3(1.0, -0.35, 0.1).lerp(Vector3(0.9, -0.6, 0.4), lf), el)
+				fin = _mix(fin, _mix(GRIP, FLAT, Kit.ss(0.45, 0.75, lf)), el)
+			else:
+				p = p.lerp(sh + Vector3(-0.12, lerpf(0.02, -0.55, lf), lerpf(-0.86, -0.30, lf)), el * Kit.ss(0.2, 0.9, lw))
+				q = q.slerp(_hq["wall"][0], el * lw * (1.0 - lf))
+				pole = pole.lerp(Vector3(-0.9, -0.7, 0.3), el)
+				fin = _mix(fin, FLAT, el * lw * (1.0 - lf))
 		if jw > 0.0:
 			var was: Array = w["was"]
 			p = p.lerp(was[3][i], jw)

@@ -183,6 +183,25 @@ crazy, beating their chests while some throw grenades, and worth a short cut sce
 - `quokkas.gd`: `gift` (grenades in one delivery), `every`, `quiet`. `calls.drop()`: what waits on the radio is old news. Flash's new pose: `st.gun` (`models_animal_flash.gd`).
 - Tests: `scripts/dev/rally_check.gd` (the real keys; `--idle`: nobody presses anything; `--looks=`, `--family`), `army_check.gd`, `wire_check.sh army ending late13`.
 
+### More of it, and the volcano (2027-01-02, the owner after playing 1.0.10: "huge improvement and great job")
+
+"Can you show more of Flash shooting, maybe 5-10 seconds, more gorillas [going crazy] with the silverback taking grenades from the quokka and taking people out. Matilda the kangaroo gets a
+stack of bombs, falls back on its tail, then kicks the pack down. On the way out, helicopter scene after the compound is destroyed by bombs, Magnus Scorn says, 'oh no my rare [cards]', Flash
+slaps him and calls him a child, then the volcano erupts anyways and takes everything out. The team calls Magnus Scorn stupid for building a base in such an absurd location, the team jokes
+about wasting the air strike when the whole thing was going to blow anyways. It is clear the lava got everything and no one should have been living there anyways. Otherwise the new ending plays well."
+- **Matilda** (`rally._kick`, 8.8 s): three more demo charges land on the first one, she sits back on her tail with both feet in the air (`st.prop`, as real kangaroos do), kicks, and all four go off along
+  the road, one after the other. 40 to 50 at once.
+- **Flash** (`_film_flash_long`, 9.4 s): from in front, over his shoulder, from where they come, and right beside him, where the brass flies. He shoots twice as fast while everybody is looking.
+- **The gorillas** (`_film_apes`, 14 s): all five of them, each where it stands; then a quokka holds one up to the silverback, he takes it (`st.reach` + `st.low`), throws it with one hand (`st.lob`), and it lands
+  where most of them are (`_thickest`, decided at the last moment: `_rally_look` changes the next picture of a film that's already running). The others don't throw meanwhile, or smoke hides it all.
+- **The cards** are "monster cards" with a shiny dragon, like the ones from our own Monster Hunt: the game is public, so no brand names from real trading cards.
+- **The flight home is 109 s now** (`home.gd`): cards, slap, "You... are... a... child." (the only thing Flash has ever said, slowly and deeply: `calls.gd`), the volcano goes off behind them in the open door, the whole
+  mountain, the lava over what the jets had left, the jokes, and off into the sun. Everybody turns round (`bench_look_l/r`), Scorn takes the slap (`bench_slapped`, `bench_dizzy`).
+- **The eruption** (`volcano.gd`): everything is worked out from one number, the seconds since it began, so a film can jump back or ahead in it (`home.SINCE`) and every computer sees the same. The ash is made of solid
+  round puffs that write their own depth (they push into each other like the real thing; see-through ones would flicker), the lava is one sheet over the whole island that comes up through the ground where it has arrived.
+  It is the level's real volcano, and a second one opens under the Keep. Before the lava comes the boats are moved 190 m further out: nobody, and no animal, is anywhere near it.
+- Tests: `scripts/dev/volcano_show.gd` (`--at=`, `--from=`, `--to=`), `home_show.gd` (`--cut=`, `--until=`: only some pictures), `rally_check.gd`.
+
 ### The tanks, and the flight home (2027-01-01)
 
 The owner, after playing it: "the ending and play is much better. Keep it so that you can still fight through them. The only thing to add is that infantry
@@ -191,7 +210,7 @@ and on the helicopter the team has its fun with Scorn: "look, we fixed your base
 - **Tanks** (`horde.gd COLUMN`): on each of the five roads a truck, two tanks, a truck and another tank, 13.5 m apart, 30 m behind the first soldiers. They never shoot
   and never get up here (their own people are in the way, and somebody of yours says so). A bullet makes sparks, a grenade or rocket needs five hits, a bomb one.
   The jets get every one: the turret flies off, and it burns.
-- **The flight home** (`home.gd`, 48 s, after the goodbye on the landing pad; Space skips it): off the pad; Scorn on the bench between the gunner and the engineer, the
+- **The flight home** (`home.gd`, 48 s at first, 109 s with the volcano, see above, after the goodbye on the landing pad; Space skips it): off the pad; Scorn on the bench between the gunner and the engineer, the
   open door behind them; from the sea, the jets come and the fortress burns ring by ring; he turns round ("My fortress!"), an arm round his shoulder ("Look! We fixed your
   base for you!"); the Keep goes down; "Looks much better now. Open plan. Lots of fresh air."; and the helicopter flies into the sun past twenty columns of smoke.
   Everybody, the animals first, is off the island before the first bomb falls, and it's said so. FAMILY: the same, Scorn only calls them terrible decorators.

@@ -37,7 +37,7 @@ func shared() -> Array:
 
 
 func shows() -> Array:
-	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_home", "_dust_at", "_rally_off", "_rally_hit", "_rally_pack", "_rally_kick", "_rally_puff", "_rally_gun", "_rally_lend", "_rally_throws", "_rally_back", "_rally_quiet", "_rally_takes", "_rally_crate"]
+	return ["_army", "_army_falls", "_army_down", "_army_up", "_army_line", "_army_flares", "_army_rush", "_army_truck", "_army_shoots", "_army_runs", "_army_pace", "_shoot_film", "_bye_film", "_jets", "_watch", "_flash_stands", "_finale", "_finale_over", "_home", "_dust_at", "_rally_off", "_rally_hit", "_rally_pack", "_rally_kick", "_rally_puff", "_rally_gun", "_rally_lend", "_rally_throws", "_rally_back", "_rally_quiet", "_rally_takes", "_rally_crate", "_rally_stack", "_rally_gift", "_rally_look"]
 
 
 ## With friends (wire.gd): the animals who came along walk on the host's computer.
@@ -1063,6 +1063,20 @@ func _rally_hit(p: Vector3) -> void:
 
 func _rally_pack(p: Vector3) -> void:
 	rally.put_pack(p)
+
+
+func _rally_stack(p: Vector3) -> void:
+	rally.stack_packs(p)
+
+
+## The next picture of the film that's running: where to look was only decided now.
+func _rally_look(cut: Array) -> void:
+	if _film.size() > 1 and cut.size() == 4:
+		_film[1] = cut
+
+
+func _rally_gift(i: int, secs: float) -> void:
+	rally.gift(i, secs)
 
 
 func _rally_kick(from: Vector3, to: Vector3) -> void:

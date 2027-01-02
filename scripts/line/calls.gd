@@ -179,6 +179,9 @@ func _speak(q: Dictionary) -> void:
 	if Settings.has_arg("tts-volume"):
 		vol = clampi(int(Settings.arg("tts-volume")), 0, 100)
 	var h := absi(hash(who + "p")) % 10
+	if who == "Flash":                       # (the only thing he has ever said: home.gd)
+		DisplayServer.tts_speak(text, str(_voices[_voice(who)]), vol, 0.55, 0.62, 0, false)
+		return
 	DisplayServer.tts_speak(text, str(_voices[_voice(who)]), vol, 0.88 + 0.025 * h, 1.05 + 0.3 * float(q["urge"]), 0, false)
 
 

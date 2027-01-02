@@ -129,13 +129,18 @@ func _run() -> void:
 	await secs(1.2)
 	await snap("b_press")
 	var before: int = h.stopped
+	var t0: float = g.clock
 	if not idle:
 		await key(KEY_B)
 	ok("the kangaroo kicks", await until(func() -> bool: return r._kick_t >= 0.0, 16.0 if idle else 0.5))
-	for q in [0.25, 0.35, 0.5, 0.6, 0.35, 0.5, 0.9]:
-		await secs(q)
-		await snap("c_kick_%d" % int(g.clock * 10.0))
-	await until(func() -> bool: return not m.film(), 6.0)
+	t0 = g.clock
+	var leant := false
+	while m.film() and g.clock - t0 < 14.0:
+		await secs(0.35)
+		leant = leant or float(r._friend("matilda")["node"].get_meta("an")["prop"]) > 0.8
+		await snap("c_kick_%03d" % int((g.clock - t0) * 10.0))
+	ok("back on her tail first", leant)
+	ok("and you have the game back after it", not m.film(), "%.1f s" % (g.clock - t0))
 	ok("a direct hit", h.stopped - before > 20, "%d at once" % (h.stopped - before))
 	# ---- 3: get to Flash
 	ok("GET TO FLASH", await until(func() -> bool: return r.stage == r.FLASH, 3.0) and m.title == "GET TO FLASH!" and m.aim.distance_to(g.me.global_position) > 4.0, "%.0f m away" % m.aim.distance_to(g.me.global_position))
@@ -153,10 +158,11 @@ func _run() -> void:
 		await snap("e_flash_waits")
 		await key(KEY_F)
 	ok("he takes your gun", await until(func() -> bool: return r.stage == r.THROW, 22.0 if idle else 1.0) and g.lent and is_instance_valid(r._gun))
-	for q in [0.5, 0.8, 1.2, 0.8]:
-		await secs(q)
-		await snap("f_film_%d" % int(g.clock * 10.0))
-	await until(func() -> bool: return not m.film(), 6.0)
+	t0 = g.clock
+	while m.film() and g.clock - t0 < 16.0:
+		await secs(0.45)
+		await snap("f_film_%03d" % int((g.clock - t0) * 10.0))
+	ok("five to ten seconds of Flash shooting", not m.film() and g.clock - t0 > 5.0 and g.clock - t0 < 11.0, "%.1f s, he stopped %d" % [g.clock - t0, r.flash_got])
 	put(g.level.near(r._top(r._k)[0] + r._top(r._k)[1] * 5.0))
 	await secs(1.3)
 	ok("you have your pistol", str(g.me.gun()["id"]) in g.PISTOLS, str(g.me.gun()["id"]))
@@ -185,17 +191,25 @@ func _run() -> void:
 	before = h.stopped
 	var got: int = r.quokkas.given
 	var n := 0
-	var t0: float = g.clock
+	t0 = g.clock
+	var apes_t := 0.0
+	var lobs := 0
 	var turned := 0.0
 	var fl: Node3D = r._friend("flash")["node"]
-	while r.stage == r.THROW and g.clock - t0 < 50.0:
+	while r.stage == r.THROW and g.clock - t0 < 70.0:
+		if m.film():
+			apes_t += 0.45
+			lobs = int(m.troop.apes[0]["st"].get("lob", 0))
+			await secs(0.45)
+			await snap("h_apes_%03d" % int((g.clock - t0) * 10.0))
+			continue
 		turned = maxf(turned, rad_to_deg((-fl.global_basis.z).angle_to(r._front())))
 		if not idle and g.me.grenades > 0 and not m.film():
 			face(r._crowd(r._k, 2.0) + Vector3(0, 4.5, 0))
 			await key(KEY_G)
 			n += 1
 		await secs(0.55)
-		if n % 4 == 1 or n < 3 or m.film():
+		if n % 4 == 1 or n < 3:
 			await snap("h_grenades_%03d" % int((g.clock - t0) * 10.0))
 	print("RALLY grenades: %d thrown by hand, %d have gone off, %d deliveries, %.0f s; %d fell meanwhile; Flash alone: %d" % [n, r.thrown, r.quokkas.given - got, g.clock - t0, h.stopped - before, r.flash_got])
 	if not idle:
@@ -204,6 +218,7 @@ func _run() -> void:
 	ok("Flash stops a lot of them", r.flash_got > 12, str(r.flash_got))
 	ok("and keeps his eyes on his road", turned < 65.0, "at most %.0f degrees off" % turned)
 	ok("the gorillas throw, too", m.troop.apes.filter(func(a): return int(a["st"]["throw"]) > 2).size() >= 4, str(m.troop.apes.map(func(a): return a["st"]["throw"])))
+	ok("the silverback got one from a quokka and threw it", lobs == 1 and apes_t > 8.0, "%d, %.0f s of gorillas" % [lobs, apes_t])
 	ok("you're still on your feet", g.me.active(), "hp %.0f" % g.me.hp)
 	# ---- 5: the jets, and the dog
 	ok("then they're over you", await until(func() -> bool: return m._phase == 4, 3.0))

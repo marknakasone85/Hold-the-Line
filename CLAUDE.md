@@ -255,6 +255,9 @@ play, the blueprint, drones, base weapons you fire, night vision, the team room 
 - **The animals' half minute before the jets** (2027-01-02, the owner's own scene, his words in `design/LEVELS.md`): your team goes down, B = Matilda kicks a demo charge into the crowd, F = Flash takes your main gun,
   quokkas bring grenades in fours, gorillas drum and throw, then the jets, and Bruno gets your team up. `scripts/line/rally.gd` (host decides, `stage` shared). `game.lent` = your gun is with somebody else;
   `mission.stays_down(u)` = only the dog gets him up. Test with the real keys: `scripts/dev/rally_check.gd` (`--idle`: nobody presses anything, it must go on all the same).
+- **The volcano** (2027-01-02, the owner after playing 1.0.10): longer films for Matilda, Flash and the gorillas (`rally.gd`), and in the flight home Scorn's monster cards, Flash's slap, and the island's volcano takes
+  everything (`volcano.gd`, all from one number `t`; `home.gd SHOTS / LINES / THEN`). Words and how: `design/LEVELS.md`. Tests: `volcano_show.gd`, `home_show.gd --cut=6 --until=9`, `rally_check.gd`. **No real brands in jokes** (his
+  cards are "monster cards"): the game is public.
 - **The launch trailer** (2026-12-28): `tools/trailer/` (README there: filming with `scripts/dev/trailer.gd` in movie mode, the story beat by beat, the cutting). Finished files and
   the posts: `builds/launch/`. FAMILY version only, captions instead of voices, nothing goes out before the owner says so.
 - **Licences** (1.0.5, 2026-12-28): Godot's licence asks for its text to go with every game made with it. `licences.gd` (LICENCES on the start screen: this game, the sounds, Godot and
